@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output: esbuild bundle (dist/renderer.bundle.js) and
+# electron-builder packages (.AppImage, .deb, .dmg, .exe, unpacked dirs...)
+dist/
+out/
+release/
+*.AppImage
+*.deb
+*.rpm
+*.snap
+*.dmg
+*.exe
+*.blockmap
+latest*.yml
+builder-debug.yml
+builder-effective-config.yaml
+
+# Secrets: holds SPECTRA_API_KEY
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Caches
+.cache/
+.eslintcache
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; img-src 'self' https://*.dzcdn.net; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob: https://*.dzcdn.net;">
+    <title>SmartSpectra Quickstart</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <header>
+        <h1>SmartSpectra Quickstart</h1>
+        <span id="status-badge" class="status status-uninitialized">Uninitialized</span>
+    </header>
+
+    <!-- Active plan: what is being measured and how long is left -->
+    <div id="plan-bar" class="plan-bar" hidden>
+        <span id="plan-bar-text"></span>
+        <span class="plan-bar-actions">
+            <button id="plan-bar-partial" type="button" class="btn-small">Risultati parziali</button>
+            <button id="plan-bar-end" type="button" class="btn-small">Termina e vedi risultati</button>
+        </span>
+    </div>
+
+    <div id="error-banner" class="error-banner" hidden>
+        <span class="error-banner-code" id="error-code">—</span>
+        <span class="error-banner-message" id="error-message"></span>
+    </div>
+
+    <main>
+        <!-- Left column: preview + readouts + controls ---------------------- -->
+        <section class="left-col">
+            <div class="preview">
+                <video id="preview" autoplay playsinline muted></video>
+                <div id="validation" class="hint">Click <strong>Start</strong> when ready.</div>
+            </div>
+
+            <div class="readouts">
+                <div class="readout">
+                    <div class="readout-label">Heart Rate</div>
+                    <div class="readout-value"><span id="readout-pulse">—</span> <span class="readout-unit">BPM</span></div>
+                </div>
+                <div class="readout">
+                    <div class="readout-label">Breathing</div>
+                    <div class="readout-value"><span id="readout-breathing">—</span> <span class="readout-unit">BR/min</span></div>
+                </div>
+                <div class="readout readout-emotion" id="emotion-card">
+                    <div class="readout-label">Stato emotivo</div>
+                    <div class="readout-value"><span id="emotion-label">—</span> <span class="readout-unit" id="emotion-score"></span></div>
+                    <div class="emotion-details" id="emotion-details">In attesa di dati…</div>
+                    <div class="emotion-details" id="emotion-alts"></div>
+                </div>
+            </div>
+
+            <div class="metrics-toggles">
+                <div class="panel-label">Measurement bundle</div>
+                <div class="toggle toggle-static">
+                    <span class="check check-on"></span>
+                    <span>Breathing <em>(always on)</em></span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="m-cardio" checked>
+                    <span>Cardio Measurements <em>(pulse rate, arterial pressure, HRV)</em></span>
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" id="m-face" checked>
+                    <span>Face Metrics <em>(landmarks, blinking, talking, expressions)</em></span>
+                </label>
+            </div>
+
+            <div class="controls">
+                <button id="btn-start" type="button">Start</button>
+                <button id="btn-stop"  type="button" disabled>Stop</button>
+                <button id="btn-reset" type="button" disabled>Reset</button>
+            </div>
+
+        </section>
+
+        <!-- Right column: digital wellbeing report + music --------------- -->
+        <section class="right-col">
+            <div class="history-panel">
+                <div class="history-head">
+                    <div class="panel-label">Benessere digitale</div>
+                    <div id="history-status" class="history-status"></div>
+                </div>
+                <div class="wb-score-row">
+                    <div class="wb-score" id="wb-score">—</div>
+                    <div>
+                        <div class="wb-level" id="wb-level">Stress digitale di oggi</div>
+                        <div class="wb-muted" id="wb-today-sub">Nessun dato registrato oggi.</div>
+                    </div>
+                </div>
+                <div class="wb-bars">
+                    <div class="wb-bar"><span>Corpo</span><div class="wb-track"><div id="wb-bar-physiology"></div></div></div>
+                    <div class="wb-bar"><span>Emozioni</span><div class="wb-track"><div id="wb-bar-emotions"></div></div></div>
+                    <div class="wb-bar"><span>Abitudini</span><div class="wb-track"><div id="wb-bar-habits"></div></div></div>
+                </div>
+                <div class="history-row"><span class="history-key">Media generale</span> <span id="history-overall">—</span></div>
+                <div class="history-row"><span class="history-key">Rischio burnout</span> <span id="wb-burnout">—</span></div>
+                <div class="wb-days" id="wb-days" title="Ultimi 14 giorni"></div>
+                <ul class="wb-tips" id="wb-tips"></ul>
+                <div class="wb-muted" id="wb-note"></div>
+            </div>
+
+            <div class="music-panel">
+                <div class="panel-label">Musica · Deezer <em>(anteprime 30 s)</em></div>
+                <form id="mus-search-form" class="mus-search">
+                    <input id="mus-query" type="search" placeholder="Cerca un brano o incolla un link Deezer" autocomplete="off">
+                    <button type="submit" class="btn-small">Cerca</button>
+                </form>
+                <ul id="mus-results" class="mus-results"></ul>
+                <div class="mus-now">
+                    <img id="mus-now-img" alt="" hidden>
+                    <div class="mus-now-text">
+                        <div id="mus-now-title">Nessun brano in riproduzione</div>
+                        <div id="mus-now-sub" class="mus-muted"></div>
+                    </div>
+                    <button id="mus-toggle" type="button" class="btn-small" disabled>▶</button>
+                </div>
+                <div id="mus-message" class="mus-muted"></div>
+                <audio id="mus-audio" crossorigin="anonymous" preload="auto"></audio>
+            </div>
+        </section>
+    </main>
+
+    <!-- Start screen: choose the kind of measurement -->
+    <div id="plan-screen" class="overlay" hidden>
+        <div class="overlay-card">
+            <h2>Che misurazione vuoi fare?</h2>
+            <p class="overlay-sub">La telecamera misura in background mentre lavori: l'app si riduce a un'icona nella barra in alto.</p>
+            <div id="plan-resume" class="plan-resume" hidden>
+                <span id="plan-resume-text"></span>
+                <span class="plan-bar-actions">
+                    <button id="plan-resume-go" type="button">Riprendi</button>
+                    <button id="plan-resume-end" type="button" class="btn-small">Termina e vedi risultati</button>
+                </span>
+            </div>
+            <div id="plan-cards" class="plan-cards"></div>
+            <div class="overlay-actions">
+                <button id="plan-screen-close" type="button" class="btn-small">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results of a finished (or ongoing) measurement -->
+    <div id="results-screen" class="overlay" hidden>
+        <div class="overlay-card">
+            <h2 id="res-title">Risultati</h2>
+            <p class="overlay-sub" id="res-period"></p>
+            <div class="wb-score-row">
+                <div class="wb-score res-score" id="res-score">—</div>
+                <div>
+                    <div class="wb-level" id="res-level"></div>
+                    <div class="wb-muted" id="res-stats"></div>
+                </div>
+            </div>
+            <div class="wb-bars">
+                <div class="wb-bar"><span>Corpo</span><div class="wb-track"><div id="res-bar-physiology"></div></div></div>
+                <div class="wb-bar"><span>Emozioni</span><div class="wb-track"><div id="res-bar-emotions"></div></div></div>
+                <div class="wb-bar"><span>Abitudini</span><div class="wb-track"><div id="res-bar-habits"></div></div></div>
+            </div>
+            <div class="res-section">
+                <div class="panel-label" id="res-timeline-label">Andamento</div>
+                <div class="res-timeline" id="res-timeline"></div>
+            </div>
+            <ul class="res-list" id="res-highlights"></ul>
+            <div class="history-row" id="res-burnout-row" hidden><span class="history-key">Rischio burnout</span> <span id="res-burnout"></span></div>
+            <div class="res-section" id="res-tips-section">
+                <div class="panel-label">Consigli</div>
+                <ul class="res-list" id="res-tips"></ul>
+            </div>
+            <div class="wb-muted" id="res-note"></div>
+            <div class="overlay-actions">
+                <button id="res-new" type="button">Nuova misurazione</button>
+                <button id="res-close" type="button" class="btn-small">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Set your API key in <code>renderer.js</code> before running.
+    </footer>
+
+    <script src="./dist/renderer.bundle.js"></script>
+</body>
+</html>
