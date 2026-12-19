@@ -15,7 +15,7 @@
 'use strict';
 
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, session } = require('electron');
 
 // Load SPECTRA_API_KEY (and any other vars) from .env into process.env.
 // Uses Node's built-in loader, so no dotenv dependency is needed. A missing
@@ -59,7 +59,6 @@ if (app.isPackaged && !process.env.SMARTSPECTRA_CAPI_PATH) {
 }
 
 const { bindSmartSpectraIpc } = require('@smartspectra/node-sdk/main');
-const deezer = require('./deezer.js');
 const db = require('./db.js');
 
 // Verbose IPC logging + auto-opened DevTools are opt-in via the
@@ -158,11 +157,12 @@ function createWindow() {
     const win = new BrowserWindow({
         width: 1100,
         height: 760,
-        backgroundColor: '#101218',
+        // --ui-bg in ui.config.css, until the page is drawn.
+        backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1722' : '#fbede4',
         webPreferences: {
             // Our preload bundles the SDK's bridge (window.__smartspectraBridge,
             // so the renderer's SmartSpectraSDK can talk to this main process)
-            // together with window.deezer. Built by `npm run build`.
+            // together with window.store and window.appShell. Built by `npm run build`.
             preload: path.join(__dirname, 'dist', 'preload.bundle.js'),
             contextIsolation: true,
             sandbox: true,
@@ -214,7 +214,6 @@ app.whenReady().then(() => {
         callback(permission === 'media' && cameraOnly && url.startsWith('file://'));
     });
 
-    deezer.registerIpc(ipcMain);
     db.registerIpc(ipcMain);
     registerShellIpc();
     createWindow();

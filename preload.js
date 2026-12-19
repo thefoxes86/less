@@ -12,7 +12,7 @@ require('@smartspectra/node-sdk/preload');
 const { contextBridge, ipcRenderer } = require('electron');
 
 // Resolves to the handler's data or rejects with the main-process message
-// (see deezer.js / db.js registerIpc).
+// (see db.js registerIpc).
 async function call(channel, ...args) {
     const res = await ipcRenderer.invoke(channel, ...args);
     if (res.ok) return res.data;
@@ -41,9 +41,4 @@ contextBridge.exposeInMainWorld('appShell', {
     onStopRequested: (cb) => {
         ipcRenderer.on('shell:stopRequested', () => cb());
     },
-});
-
-contextBridge.exposeInMainWorld('deezer', {
-    search: (query) => call('deezer:search', String(query)),
-    track:  (id) => call('deezer:track', String(id)),
 });

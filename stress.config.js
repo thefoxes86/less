@@ -87,10 +87,10 @@ module.exports = {
         weights: { physiology: 0.45, emotions: 0.25, habits: 0.30 },
         minMinutes: 15,           // fewer monitored minutes → no score for the day
         levels: [                 // first level whose `max` is >= score
-            { max: 30,  id: 'low',      label: 'Basso',      color: '#3ec78a' },
-            { max: 50,  id: 'moderate', label: 'Moderato',   color: '#f1b443' },
-            { max: 70,  id: 'high',     label: 'Alto',       color: '#e0803f' },
-            { max: 100, id: 'veryHigh', label: 'Molto alto', color: '#e3635f' },
+            { max: 30,  id: 'low',      label: 'Basso',      color: 'var(--ui-stress-low)' },
+            { max: 50,  id: 'moderate', label: 'Moderato',   color: 'var(--ui-stress-moderate)' },
+            { max: 70,  id: 'high',     label: 'Alto',       color: 'var(--ui-stress-high)' },
+            { max: 100, id: 'veryHigh', label: 'Molto alto', color: 'var(--ui-stress-severe)' },
         ],
         highDay: 50,              // a day at/above this counts as a high-stress day
     },
@@ -105,10 +105,10 @@ module.exports = {
         hrvDrop: 0.15,            // …or RMSSD down 15 % vs personal baseline
         fatigueShare: 0.25,       // …or ≥25 % of minutes in fatigue states
         phases: {
-            none:       { label: 'Nessun segnale',  risk: 'Basso',    color: '#3ec78a' },
-            alarm:      { label: 'Allarme',         risk: 'Basso',    color: '#f1b443' },
-            resistance: { label: 'Resistenza',      risk: 'Medio',    color: '#e0803f' },
-            exhaustion: { label: 'Esaurimento',     risk: 'Alto',     color: '#e3635f' },
+            none:       { label: 'Nessun segnale',  risk: 'Basso',    color: 'var(--ui-stress-low)' },
+            alarm:      { label: 'Allarme',         risk: 'Basso',    color: 'var(--ui-stress-moderate)' },
+            resistance: { label: 'Resistenza',      risk: 'Medio',    color: 'var(--ui-stress-high)' },
+            exhaustion: { label: 'Esaurimento',     risk: 'Alto',     color: 'var(--ui-stress-severe)' },
         },
     },
 };

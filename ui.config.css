@@ -1,0 +1,202 @@
+/* ui.config.css
+ *
+ * Design tokens for the UI: the only place where colors, type, spacing, radii,
+ * shadows and motion are defined. Load it before styles.css and use
+ * var(--ui-…) there; renderer.js can use the same variables in inline styles.
+ *
+ * Values come from the "Breathing space" / "Your week" mockup: colors sampled
+ * from the image, sizes scaled to a 390 px wide screen. The mockup is
+ * low-resolution, so treat them as close approximations. Tokens marked
+ * [extra] are not in the mockup: the app needs them, so they were derived
+ * from the same palette.
+ */
+
+/* Light theme, and everything that does not depend on the theme. */
+:root {
+    color-scheme: light;
+
+    /* === Colors ========================================================== */
+
+    /* --- Backgrounds ------------------------------------------------------ */
+    --ui-backdrop: linear-gradient(160deg, #e0ccfe 0%, #c5c1ff 45%, #8f98fd 100%); /* behind the screens */
+    --ui-bg: #fbede4;                             /* screen, cream */
+    --ui-surface: #fdf3ef;                        /* cards, nav bar */
+    --ui-surface-raised: #fef8f5;                 /* round buttons, date picker */
+    --ui-surface-glass: rgba(255, 255, 255, 0.45); /* cards over an illustration */
+    --ui-scrim: rgba(58, 44, 82, 0.45);           /* [extra] behind modals */
+
+    /* --- Text ------------------------------------------------------------- */
+    --ui-text: #131313;
+    --ui-text-muted: #6f6a68;                     /* darker than the mockup, for legibility */
+    --ui-text-on-dark: #fdf3ef;
+    --ui-text-on-fill: #131313;                   /* on a stress-level color */
+
+    /* --- Lines ------------------------------------------------------------ */
+    --ui-border: #cfc6bf;                         /* outlined button */
+    --ui-border-subtle: #f3e4dc;                  /* chart grid, dividers */
+    --ui-focus-ring: #7a4fd0;                     /* [extra] keyboard focus */
+
+    /* --- Accents: base / soft background / text and icons on the soft one --- */
+    --ui-lilac: #bc82fd;
+    --ui-lilac-soft: #f0e3fa;
+    --ui-lilac-strong: #5f3a9e;
+    --ui-peach: #f7a978;
+    --ui-peach-soft: #fbe7d6;
+    --ui-peach-strong: #8f5426;
+    --ui-yellow: #fcd24a;
+    --ui-green: #99dca0;
+
+    /* --- Buttons ---------------------------------------------------------- */
+    --ui-btn-primary-bg: #131313;
+    --ui-btn-primary-bg-hover: #2c2a2a;           /* [extra] */
+    --ui-btn-primary-text: var(--ui-text-on-dark);
+    --ui-btn-secondary-bg: transparent;
+    --ui-btn-secondary-bg-hover: var(--ui-surface); /* [extra] */
+    --ui-btn-secondary-text: var(--ui-text);
+    --ui-btn-secondary-border: var(--ui-border);
+    --ui-disabled-opacity: 0.45;                  /* [extra] */
+
+    /* --- Energy chart ----------------------------------------------------- */
+    --ui-energy-low: linear-gradient(180deg, #c99afc, #b377f8);
+    --ui-energy-okay: linear-gradient(180deg, #fce36f, #fbca3c);
+    --ui-energy-full: linear-gradient(180deg, #a6eaac, #8dd095);
+    --ui-energy-empty: #f2f2f2;                   /* day without data */
+
+    /* --- Stress levels [extra] -------------------------------------------- */
+    /* Fills for bars and dots. For text use the -text variants. */
+    --ui-stress-low: #99dca0;
+    --ui-stress-moderate: #fcd24a;
+    --ui-stress-high: #f7a978;
+    --ui-stress-severe: #ee7f86;
+
+    /* --- Feedback [extra] ------------------------------------------------- */
+    --ui-ok-text: #2c6e38;
+    --ui-ok-bg: #e2f5e2;
+    --ui-warn-text: #7a5500;
+    --ui-warn-bg: #fef1c6;
+    --ui-error-text: #a5303b;
+    --ui-error-bg: #fde0e0;
+
+    /* --- Breathing illustration ------------------------------------------- */
+    --ui-orb-body: linear-gradient(180deg, #dcc5fb 0%, #c9a9f5 50%, #e9b1ce 100%);
+    --ui-orb-ring: #fbd1c0;
+    --ui-orb-glow: #fde8cc;
+    --ui-orb-line: rgba(255, 255, 255, 0.75);
+    --ui-cloud-lilac: #f3d9e6;
+    --ui-cloud-peach: #fbdcc4;
+
+    /* === Typography ======================================================= */
+    /* Inter is used only if installed; otherwise the system font. */
+    --ui-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+
+    --ui-text-2xs: 11px;                          /* chart axes, nav labels */
+    --ui-text-xs: 12px;                           /* legend, pill */
+    --ui-text-sm: 14px;                           /* secondary text */
+    --ui-text-md: 16px;                           /* body, buttons, card titles */
+    --ui-text-lg: 18px;                           /* section titles, screen title */
+    --ui-text-xl: 22px;                           /* "Breathe in slowly" */
+    --ui-text-2xl: 30px;                          /* "Your week", stat numbers */
+    --ui-text-timer: 60px;                        /* countdown; use tabular-nums */
+
+    --ui-weight-regular: 400;
+    --ui-weight-medium: 500;
+    --ui-weight-semibold: 600;
+    --ui-weight-bold: 700;
+
+    --ui-leading-tight: 1.1;
+    --ui-leading-normal: 1.4;
+    --ui-tracking-tight: -0.02em;                 /* headings and timer */
+
+    /* === Spacing ========================================================== */
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;                           /* gap between cards */
+    --ui-space-4: 16px;                           /* card padding */
+    --ui-space-5: 20px;                           /* screen side margin */
+    --ui-space-6: 24px;
+    --ui-space-8: 32px;
+
+    /* === Sizes ============================================================ */
+    --ui-screen-width: 390px;                     /* mockup column */
+    --ui-sidebar-width: 96px;                     /* [extra] icon rail */
+    --ui-content-max-width: 1200px;               /* [extra] */
+    --ui-btn-height: 56px;
+    --ui-btn-round: 48px;                         /* back, sound */
+    --ui-icon-badge: 40px;                        /* round icon in stat cards, active nav */
+    --ui-icon: 20px;
+    --ui-nav-height: 72px;
+    --ui-chart-height: 110px;
+    --ui-chart-bar-width: 30px;
+
+    /* === Radii ============================================================ */
+    --ui-radius-bar: 10px;
+    --ui-radius-card: 20px;
+    --ui-radius-screen: 36px;
+    --ui-radius-pill: 999px;
+
+    /* === Shadows ========================================================== */
+    --ui-shadow-card: 0 4px 16px rgba(150, 100, 80, 0.06);
+    --ui-shadow-raised: 0 2px 8px rgba(150, 100, 80, 0.10);
+    --ui-shadow-modal: 0 16px 48px rgba(58, 44, 82, 0.20); /* [extra] */
+
+    /* === Motion [extra] =================================================== */
+    --ui-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --ui-duration-fast: 120ms;                    /* hover, press */
+    --ui-duration-menu: 280ms;                    /* side menu opening */
+    --ui-duration-normal: 400ms;                  /* bars, color changes */
+    --ui-duration-breath: 5s;                     /* one inhale or exhale of the orb */
+}
+
+/* === Dark theme ===========================================================
+ * Selected by the switch at the top right (theme.js). Only what changes is
+ * listed: everything else keeps the value above. [extra] not in the mockup. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --ui-backdrop: linear-gradient(160deg, #4a3a6b 0%, #3a3768 45%, #2d3470 100%);
+    --ui-bg: #1b1722;
+    --ui-surface: #262030;
+    --ui-surface-raised: #342c41;
+    --ui-surface-glass: rgba(38, 32, 48, 0.55);
+    --ui-scrim: rgba(8, 6, 12, 0.65);
+
+    --ui-text: #f6eff2;
+    --ui-text-muted: #b3a9bb;
+
+    --ui-border: #55495f;
+    --ui-border-subtle: #3a3146;
+    --ui-focus-ring: #c9a5ff;
+
+    --ui-lilac-soft: #392c50;
+    --ui-lilac-strong: #d3b8ff;
+    --ui-peach-soft: #4a3227;
+    --ui-peach-strong: #fbbd95;
+
+    --ui-btn-primary-bg: #f6eff2;
+    --ui-btn-primary-bg-hover: #ddd2da;
+    --ui-btn-primary-text: #1b1722;
+
+    --ui-energy-empty: #3a3146;
+
+    --ui-ok-text: #a3e3aa;
+    --ui-ok-bg: #243a2b;
+    --ui-warn-text: #fbd766;
+    --ui-warn-bg: #43371a;
+    --ui-error-text: #ffa3a8;
+    --ui-error-bg: #4b2429;
+
+    --ui-cloud-lilac: #3d2f4c;
+    --ui-cloud-peach: #4a3430;
+
+    --ui-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.20);
+    --ui-shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.30);
+    --ui-shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.50);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --ui-duration-fast: 0ms;
+        --ui-duration-menu: 0ms;
+        --ui-duration-normal: 0ms;
+    }
+}

@@ -39,7 +39,6 @@
     "productName": "SmartSpectra Quickstart",
     "files": [
       "main.js",
-      "deezer.js",
       "db.js",
       "wellbeing.js",
       "stress.config.js",
@@ -47,6 +46,8 @@
       "emotions.config.js",
       "assets/**",
       "index.html",
+      "ui.config.css",
+      "theme.js",
       "styles.css",
       "dist/**",
       "node_modules/**",
