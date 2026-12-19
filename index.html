@@ -3,143 +3,156 @@
 <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'self'; img-src 'self' https://*.dzcdn.net; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob: https://*.dzcdn.net;">
+          content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob:;">
     <title>SmartSpectra Quickstart</title>
+    <script src="./theme.js"></script>
+    <link rel="stylesheet" href="./ui.config.css">
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <header>
-        <h1>SmartSpectra Quickstart</h1>
-        <span id="status-badge" class="status status-uninitialized">Uninitialized</span>
-    </header>
+    <aside class="sidebar">
+        <span class="logo" aria-hidden="true"></span>
+        <nav aria-label="Menu">
+            <!-- Provisional entries: each one scrolls to the card named in data-target. -->
+            <ul id="menu" class="menu">
+                <li><button type="button" class="menu-item" data-target="sec-measure" aria-current="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span class="menu-label">Misurazione</span></button></li>
+                <li><button type="button" class="menu-item" data-target="sec-plan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="menu-label">Programma</span></button></li>
+                <li><button type="button" class="menu-item" data-target="sec-wellbeing"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"/></svg><span class="menu-label">Benessere</span></button></li>
+                <li><button type="button" class="menu-item" data-target="sec-settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg><span class="menu-label">Cosa misurare</span></button></li>
+            </ul>
+        </nav>
+    </aside>
 
-    <!-- Active plan: what is being measured and how long is left -->
-    <div id="plan-bar" class="plan-bar" hidden>
-        <span id="plan-bar-text"></span>
-        <span class="plan-bar-actions">
-            <button id="plan-bar-partial" type="button" class="btn-small">Risultati parziali</button>
-            <button id="plan-bar-end" type="button" class="btn-small">Termina e vedi risultati</button>
-        </span>
-    </div>
-
-    <div id="error-banner" class="error-banner" hidden>
-        <span class="error-banner-code" id="error-code">—</span>
-        <span class="error-banner-message" id="error-message"></span>
-    </div>
-
-    <main>
-        <!-- Left column: preview + readouts + controls ---------------------- -->
-        <section class="left-col">
-            <div class="preview">
-                <video id="preview" autoplay playsinline muted></video>
-                <div id="validation" class="hint">Click <strong>Start</strong> when ready.</div>
-            </div>
-
-            <div class="readouts">
-                <div class="readout">
-                    <div class="readout-label">Heart Rate</div>
-                    <div class="readout-value"><span id="readout-pulse">—</span> <span class="readout-unit">BPM</span></div>
-                </div>
-                <div class="readout">
-                    <div class="readout-label">Breathing</div>
-                    <div class="readout-value"><span id="readout-breathing">—</span> <span class="readout-unit">BR/min</span></div>
-                </div>
-                <div class="readout readout-emotion" id="emotion-card">
-                    <div class="readout-label">Stato emotivo</div>
-                    <div class="readout-value"><span id="emotion-label">—</span> <span class="readout-unit" id="emotion-score"></span></div>
-                    <div class="emotion-details" id="emotion-details">In attesa di dati…</div>
-                    <div class="emotion-details" id="emotion-alts"></div>
-                </div>
-            </div>
-
-            <div class="metrics-toggles">
-                <div class="panel-label">Measurement bundle</div>
-                <div class="toggle toggle-static">
-                    <span class="check check-on"></span>
-                    <span>Breathing <em>(always on)</em></span>
-                </div>
-                <label class="toggle">
-                    <input type="checkbox" id="m-cardio" checked>
-                    <span>Cardio Measurements <em>(pulse rate, arterial pressure, HRV)</em></span>
-                </label>
-                <label class="toggle">
-                    <input type="checkbox" id="m-face" checked>
-                    <span>Face Metrics <em>(landmarks, blinking, talking, expressions)</em></span>
-                </label>
-            </div>
-
-            <div class="controls">
-                <button id="btn-start" type="button">Start</button>
-                <button id="btn-stop"  type="button" disabled>Stop</button>
-                <button id="btn-reset" type="button" disabled>Reset</button>
-            </div>
-
-        </section>
-
-        <!-- Right column: digital wellbeing report + music --------------- -->
-        <section class="right-col">
-            <div class="history-panel">
-                <div class="history-head">
-                    <div class="panel-label">Benessere digitale</div>
-                    <div id="history-status" class="history-status"></div>
-                </div>
-                <div class="wb-score-row">
-                    <div class="wb-score" id="wb-score">—</div>
-                    <div>
-                        <div class="wb-level" id="wb-level">Stress digitale di oggi</div>
-                        <div class="wb-muted" id="wb-today-sub">Nessun dato registrato oggi.</div>
-                    </div>
-                </div>
-                <div class="wb-bars">
-                    <div class="wb-bar"><span>Corpo</span><div class="wb-track"><div id="wb-bar-physiology"></div></div></div>
-                    <div class="wb-bar"><span>Emozioni</span><div class="wb-track"><div id="wb-bar-emotions"></div></div></div>
-                    <div class="wb-bar"><span>Abitudini</span><div class="wb-track"><div id="wb-bar-habits"></div></div></div>
-                </div>
-                <div class="history-row"><span class="history-key">Media generale</span> <span id="history-overall">—</span></div>
-                <div class="history-row"><span class="history-key">Rischio burnout</span> <span id="wb-burnout">—</span></div>
-                <div class="wb-days" id="wb-days" title="Ultimi 14 giorni"></div>
-                <ul class="wb-tips" id="wb-tips"></ul>
-                <div class="wb-muted" id="wb-note"></div>
-            </div>
-
-            <div class="music-panel">
-                <div class="panel-label">Musica · Deezer <em>(anteprime 30 s)</em></div>
-                <form id="mus-search-form" class="mus-search">
-                    <input id="mus-query" type="search" placeholder="Cerca un brano o incolla un link Deezer" autocomplete="off">
-                    <button type="submit" class="btn-small">Cerca</button>
-                </form>
-                <ul id="mus-results" class="mus-results"></ul>
-                <div class="mus-now">
-                    <img id="mus-now-img" alt="" hidden>
-                    <div class="mus-now-text">
-                        <div id="mus-now-title">Nessun brano in riproduzione</div>
-                        <div id="mus-now-sub" class="mus-muted"></div>
-                    </div>
-                    <button id="mus-toggle" type="button" class="btn-small" disabled>▶</button>
-                </div>
-                <div id="mus-message" class="mus-muted"></div>
-                <audio id="mus-audio" crossorigin="anonymous" preload="auto"></audio>
-            </div>
-        </section>
-    </main>
-
-    <!-- Start screen: choose the kind of measurement -->
-    <div id="plan-screen" class="overlay" hidden>
-        <div class="overlay-card">
-            <h2>Che misurazione vuoi fare?</h2>
-            <p class="overlay-sub">La telecamera misura in background mentre lavori: l'app si riduce a un'icona nella barra in alto.</p>
-            <div id="plan-resume" class="plan-resume" hidden>
-                <span id="plan-resume-text"></span>
-                <span class="plan-bar-actions">
-                    <button id="plan-resume-go" type="button">Riprendi</button>
-                    <button id="plan-resume-end" type="button" class="btn-small">Termina e vedi risultati</button>
-                </span>
-            </div>
-            <div id="plan-cards" class="plan-cards"></div>
-            <div class="overlay-actions">
-                <button id="plan-screen-close" type="button" class="btn-small">Chiudi</button>
-            </div>
+    <div class="content">
+        <!-- Measurement plans (plans.config.js), filled by renderer.js -->
+        <div class="topbar">
+            <div id="plan-tabs" class="plan-tabs" role="group" aria-label="Programma"></div>
+            <button id="theme-switch" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="Tema scuro" title="Tema chiaro / scuro">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+            </button>
         </div>
+
+        <div id="error-banner" class="error-banner" hidden>
+            <span class="error-banner-code" id="error-code">—</span>
+            <span class="error-banner-message" id="error-message"></span>
+        </div>
+
+        <main>
+        <div class="content-grid">
+            <section class="left-col">
+                <div class="hero-card" id="sec-measure">
+                    <div class="preview">
+                        <video id="preview" autoplay playsinline muted></video>
+                        <div class="hero-title">
+                            <h1 id="hero-title"></h1>
+                            <div id="hero-sub"></div>
+                        </div>
+                        <span id="status-badge" class="status status-uninitialized">Uninitialized</span>
+                        <div class="hero-controls">
+                            <button id="btn-start" type="button" class="btn-round" aria-label="Avvia la misurazione" title="Avvia"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="icon-fill" d="M8 5l11 7-11 7z"/></svg></button>
+                            <button id="btn-stop" type="button" class="btn-round" aria-label="Ferma la misurazione" title="Ferma" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="icon-fill" d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+                            <div id="validation" class="hint">Premi ▶ per iniziare.</div>
+                            <button id="btn-reset" type="button" class="btn-round btn-round-small" aria-label="Azzera la sessione" title="Azzera" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-5L5 9M5 4v5h5"/></svg></button>
+                        </div>
+                    </div>
+                    <div class="stats">
+                    <div class="stat">
+                        <span class="stat-icon tone-peach"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span>
+                        <div class="stat-text">
+                            <div class="stat-value"><span id="readout-pulse">—</span> <span class="stat-unit">bpm</span></div>
+                            <div class="stat-label">Battito</div>
+                        </div>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-icon tone-lilac"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg></span>
+                        <div class="stat-text">
+                            <div class="stat-value"><span id="readout-breathing">—</span> <span class="stat-unit">/min</span></div>
+                            <div class="stat-label">Respiro</div>
+                        </div>
+                    </div>
+                    <div class="stat" id="emotion-card">
+                        <span class="stat-icon tone-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M9 9v.5M15 9v.5"/></svg></span>
+                        <div class="stat-text">
+                            <div class="stat-value"><span id="emotion-label">—</span></div>
+                            <div class="stat-label">Stato emotivo</div>
+                        </div>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-icon tone-yellow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                        <div class="stat-text">
+                            <div class="stat-value"><span id="plan-time">—</span></div>
+                            <div class="stat-label" id="plan-time-label">Durata</div>
+                        </div>
+                    </div>
+                    </div>
+                    <div class="emotion-info">
+                        <span id="emotion-score"></span>
+                        <span id="emotion-details">In attesa di dati…</span>
+                        <span id="emotion-alts"></span>
+                    </div>
+                </div>
+
+                <div class="card" id="sec-plan">
+                    <div class="panel-label">Programma</div>
+                    <div id="plan-desc"></div>
+                    <ul id="plan-includes" class="check-list"></ul>
+                    <div class="wb-muted">La telecamera misura in background mentre lavori: l'app si riduce a un'icona nella barra in alto.</div>
+                    <!-- Only while a plan is active -->
+                    <div id="plan-bar" class="plan-bar" hidden>
+                        <span id="plan-bar-text"></span>
+                        <span class="plan-bar-actions">
+                            <button id="plan-bar-partial" type="button" class="btn-small">Risultati parziali</button>
+                            <button id="plan-bar-end" type="button" class="btn-small">Termina e vedi risultati</button>
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right column: digital wellbeing report + settings --------------- -->
+            <section class="right-col">
+                <div class="card" id="sec-wellbeing">
+                    <div class="history-head">
+                        <div class="panel-label">Benessere digitale</div>
+                        <div id="history-status" class="history-status"></div>
+                    </div>
+                    <div class="wb-score-row">
+                        <div class="wb-score" id="wb-score">—</div>
+                        <div>
+                            <div class="wb-level" id="wb-level">Stress digitale di oggi</div>
+                            <div class="wb-muted" id="wb-today-sub">Nessun dato registrato oggi.</div>
+                        </div>
+                    </div>
+                    <div class="wb-bars">
+                        <div class="wb-bar"><span>Corpo</span><div class="wb-track"><div id="wb-bar-physiology"></div></div></div>
+                        <div class="wb-bar"><span>Emozioni</span><div class="wb-track"><div id="wb-bar-emotions"></div></div></div>
+                        <div class="wb-bar"><span>Abitudini</span><div class="wb-track"><div id="wb-bar-habits"></div></div></div>
+                    </div>
+                    <div class="history-row"><span class="history-key">Media generale</span> <span id="history-overall">—</span></div>
+                    <div class="history-row"><span class="history-key">Rischio burnout</span> <span id="wb-burnout">—</span></div>
+                    <div class="wb-days" id="wb-days" title="Ultimi 14 giorni"></div>
+                    <ul class="wb-tips" id="wb-tips"></ul>
+                    <div class="wb-muted" id="wb-note"></div>
+                </div>
+
+                <div class="card" id="sec-settings">
+                    <div class="panel-label">Cosa misurare</div>
+                    <div class="toggle toggle-static">
+                        <span class="check"></span>
+                        <span>Respiro <em>(sempre attivo)</em></span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="m-cardio" checked>
+                        <span>Cuore <em>(battito, pressione arteriosa, HRV)</em></span>
+                    </label>
+                    <label class="toggle">
+                        <input type="checkbox" id="m-face" checked>
+                        <span>Volto <em>(espressioni, battito di ciglia, parlato)</em></span>
+                    </label>
+                </div>
+            </section>
+        </div>
+        </main>
     </div>
 
     <!-- Results of a finished (or ongoing) measurement -->
@@ -171,15 +184,11 @@
             </div>
             <div class="wb-muted" id="res-note"></div>
             <div class="overlay-actions">
-                <button id="res-new" type="button">Nuova misurazione</button>
+                <button id="res-new" type="button" class="btn-primary">Nuova misurazione</button>
                 <button id="res-close" type="button" class="btn-small">Chiudi</button>
             </div>
         </div>
     </div>
-
-    <footer>
-        Set your API key in <code>renderer.js</code> before running.
-    </footer>
 
     <script src="./dist/renderer.bundle.js"></script>
 </body>

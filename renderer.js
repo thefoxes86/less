@@ -150,8 +150,7 @@ function resetEmotion() {
     els.emotionScore.textContent = '';
     els.emotionDetails.textContent = 'In attesa di dati…';
     els.emotionAlts.textContent = '';
-    els.emotionCard.style.borderColor = '';
-    els.emotionLabel.style.color = '';
+    els.emotionCard.style.setProperty('--level', '');
 }
 
 function updateEmotion(metrics) {
@@ -174,8 +173,7 @@ function updateEmotion(metrics) {
         return;
     }
     els.emotionLabel.textContent = state.label;
-    els.emotionLabel.style.color = state.color;
-    els.emotionCard.style.borderColor = state.color;
+    els.emotionCard.style.setProperty('--level', state.color);
     els.emotionScore.textContent = state.fallback
         ? `nessuno stato chiaro (${Math.round(state.score * 100)}%)`
         : `${Math.round(state.score * 100)}%`;
@@ -348,7 +346,7 @@ function formatMinutes(min) {
 const WB_DAYS_SHOWN = 14;
 
 function barColor(v) {
-    return v < 0.3 ? 'var(--ok)' : v < 0.5 ? 'var(--warn)' : v < 0.7 ? '#e0803f' : 'var(--err)';
+    return v < 0.3 ? 'var(--ui-stress-low)' : v < 0.5 ? 'var(--ui-stress-moderate)' : v < 0.7 ? 'var(--ui-stress-high)' : 'var(--ui-stress-severe)';
 }
 
 // Digital-stress report (db.js → wellbeing.js): today's score, components,
@@ -365,11 +363,11 @@ async function refreshHistory() {
     const d = t.details;
     if (t.score != null) {
         els.wbScore.textContent = t.score;
-        els.wbScore.style.color = t.level.color;
+        els.wbScore.style.setProperty('--level', t.level.color);
         els.wbLevel.textContent = `Stress digitale di oggi: ${t.level.label}`;
     } else {
         els.wbScore.textContent = '—';
-        els.wbScore.style.color = '';
+        els.wbScore.style.setProperty('--level', '');
         els.wbLevel.textContent = 'Stress digitale di oggi';
     }
     els.wbTodaySub.textContent = t.minutes
@@ -391,7 +389,7 @@ async function refreshHistory() {
 
     const b = r.burnout;
     els.wbBurnout.textContent = b.phase ? `${b.label} · rischio ${b.risk.toLowerCase()} — ${b.reason}` : `${b.label}. ${b.reason}`;
-    els.wbBurnout.style.color = b.color || '';
+    els.wbBurnout.style.setProperty('--level', b.color || '');
 
     const days = r.days.slice(0, WB_DAYS_SHOWN).reverse();
     els.wbDays.replaceChildren(...days.map((day) => {
@@ -657,124 +655,8 @@ async function resetSession() {
     }
 }
 
-// Music (Deezer) ----------------------------------------------------------------
-// Search goes through the main process (window.deezer, see deezer.js); the
-// 30 s preview MP3 plays right here in an <audio> element, so we know the
-// exact playback position at any time.
-const mus = {
-    form:     $('mus-search-form'),
-    query:    $('mus-query'),
-    results:  $('mus-results'),
-    nowImg:   $('mus-now-img'),
-    nowTitle: $('mus-now-title'),
-    nowSub:   $('mus-now-sub'),
-    toggle:   $('mus-toggle'),
-    message:  $('mus-message'),
-    audio:    $('mus-audio'),
-};
-let musTrack = null; // track loaded in the player
-
-function musMessage(text, isError = false) {
-    mus.message.textContent = text || '';
-    mus.message.classList.toggle('mus-message-err', isError);
-}
-
-function formatMs(ms) {
-    const s = Math.floor((ms || 0) / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function musRenderNow() {
-    const t = musTrack;
-    mus.nowImg.hidden = !t?.image;
-    if (t?.image) mus.nowImg.src = t.image;
-    mus.nowTitle.textContent = t ? `${t.name} — ${t.artists}` : 'Nessun brano in riproduzione';
-    const dur = Number.isFinite(mus.audio.duration) ? mus.audio.duration * 1000 : 30000;
-    mus.nowSub.textContent = t ? `${formatMs(mus.audio.currentTime * 1000)} / ${formatMs(dur)} · anteprima` : '';
-    mus.toggle.disabled = !t;
-    mus.toggle.textContent = t && !mus.audio.paused ? '⏸' : '▶';
-    for (const li of mus.results.children) {
-        li.classList.toggle('mus-playing', !!t && li.dataset.id === String(t.id));
-    }
-}
-
-function musTrackItem(track) {
-    const li = document.createElement('li');
-    li.dataset.id = track.id;
-    if (track.image) {
-        const img = document.createElement('img');
-        img.src = track.image;
-        img.alt = '';
-        li.append(img);
-    }
-    const text = document.createElement('div');
-    text.className = 'mus-track-text';
-    const title = document.createElement('div');
-    title.textContent = track.name;
-    const sub = document.createElement('div');
-    sub.className = 'mus-muted';
-    sub.textContent = `${track.artists} · ${track.album}`;
-    text.append(title, sub);
-    li.append(text);
-    if (track.previewUrl) {
-        li.title = 'Ascolta l\'anteprima';
-        li.addEventListener('click', () => musPlay(track));
-    } else {
-        li.classList.add('mus-disabled');
-        li.title = 'Anteprima non disponibile';
-    }
-    return li;
-}
-
-async function musPlay(track) {
-    musMessage(`Carico "${track.name}"…`);
-    try {
-        // Preview URLs expire: always fetch a fresh one.
-        const fresh = await window.deezer.track(track.id);
-        if (!fresh.previewUrl) throw new Error('Anteprima non disponibile per questo brano.');
-        musTrack = fresh;
-        mus.audio.src = fresh.previewUrl;
-        await mus.audio.play();
-        musMessage('');
-    } catch (err) {
-        musMessage(err.message, true);
-    }
-    musRenderNow();
-}
-
-mus.form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const q = mus.query.value.trim();
-    if (!q) return;
-    musMessage('Cerco…');
-    try {
-        const tracks = await window.deezer.search(q);
-        mus.results.replaceChildren(...tracks.map(musTrackItem));
-        musMessage(tracks.length ? '' : 'Nessun risultato.');
-        musRenderNow();
-    } catch (err) {
-        musMessage(err.message, true);
-    }
-});
-
-mus.toggle.addEventListener('click', () => {
-    if (!musTrack) return;
-    if (mus.audio.paused) {
-        mus.audio.play().catch((err) => musMessage(err.message, true));
-    } else {
-        mus.audio.pause();
-    }
-});
-
-for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata']) {
-    mus.audio.addEventListener(ev, musRenderNow);
-}
-mus.audio.addEventListener('error', () => {
-    if (musTrack) musMessage('Errore nella riproduzione dell\'anteprima.', true);
-});
-
 // Measurement plans ------------------------------------------------------------
-// Start screen → choose 1 h / 4 h / 1 day / 1 week / continuous. The plan is
+// Tabs at the top → choose 1 h / 4 h / 1 day / 1 week / continuous. The plan is
 // stored in SQLite (db.js), so a day or week survives app restarts. When it
 // ends, monitoring stops, the window comes back and shows the results.
 const PLAN_CHECK_MS = 10_000;
@@ -783,13 +665,13 @@ const pl = {
     barText:      $('plan-bar-text'),
     barPartial:   $('plan-bar-partial'),
     barEnd:       $('plan-bar-end'),
-    screen:       $('plan-screen'),
-    cards:        $('plan-cards'),
-    resume:       $('plan-resume'),
-    resumeText:   $('plan-resume-text'),
-    resumeGo:     $('plan-resume-go'),
-    resumeEnd:    $('plan-resume-end'),
-    screenClose:  $('plan-screen-close'),
+    tabs:         $('plan-tabs'),
+    title:        $('hero-title'),
+    sub:          $('hero-sub'),
+    desc:         $('plan-desc'),
+    includes:     $('plan-includes'),
+    time:         $('plan-time'),
+    timeLabel:    $('plan-time-label'),
     results:      $('results-screen'),
 };
 const res = {
@@ -801,6 +683,7 @@ const res = {
     btnNew: $('res-new'), btnClose: $('res-close'),
 };
 let plan = null;      // active plan row from the DB, or null
+let selectedKind = Object.keys(PLANS)[0]; // tab shown; the active plan's kind when there is one
 let planTimer = null;
 let finishingPlan = false;
 
@@ -829,42 +712,58 @@ function planStatusText(p) {
 
 function updatePlanBar() {
     pl.bar.hidden = !plan;
-    if (plan) pl.barText.textContent = `Misurazione: ${planStatusText(plan)}`;
+    if (plan) pl.barText.textContent = planStatusText(plan);
+    if (!plan) {
+        pl.time.textContent = PLANS[selectedKind].durationMs == null ? 'Senza fine' : PLANS[selectedKind].label;
+        pl.timeLabel.textContent = 'Durata';
+    } else if (plan.ends_at == null) {
+        pl.time.textContent = formatDuration(Date.now() - plan.started_at);
+        pl.timeLabel.textContent = 'Trascorso';
+    } else {
+        pl.time.textContent = formatDuration(plan.ends_at - Date.now());
+        pl.timeLabel.textContent = 'Rimanente';
+    }
 }
 
-function renderPlanCards() {
-    pl.cards.replaceChildren(...Object.entries(PLANS).map(([kind, cfg]) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'plan-card';
-        const label = document.createElement('div');
-        label.className = 'plan-card-label';
-        label.textContent = cfg.label;
-        const title = document.createElement('div');
-        title.className = 'plan-card-title';
-        title.textContent = cfg.title;
-        const desc = document.createElement('div');
-        desc.className = 'plan-card-desc';
-        desc.textContent = cfg.description;
-        const list = document.createElement('ul');
-        for (const r of cfg.results) {
-            const li = document.createElement('li');
-            li.textContent = r;
-            list.append(li);
-        }
-        card.append(label, title, desc, list);
-        card.addEventListener('click', () => choosePlan(kind));
-        return card;
+// Tabs, hero title and description of the selected plan.
+function renderPlan() {
+    if (plan) selectedKind = plan.kind;
+    const cfg = PLANS[selectedKind];
+    for (const tab of pl.tabs.children) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.kind === selectedKind));
+        tab.querySelector('.plan-tab-active').hidden = plan?.kind !== tab.dataset.kind;
+    }
+    pl.title.textContent = cfg.title;
+    pl.sub.textContent = cfg.label;
+    pl.desc.textContent = cfg.description;
+    fillList(pl.includes, cfg.results);
+    updatePlanBar();
+}
+
+function buildPlanTabs() {
+    pl.tabs.replaceChildren(...Object.entries(PLANS).map(([kind, cfg]) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'plan-tab';
+        tab.dataset.kind = kind;
+        const active = document.createElement('span');
+        active.className = 'plan-tab-active';
+        active.textContent = 'in corso';
+        tab.append(cfg.label, active);
+        tab.addEventListener('click', () => selectPlan(kind));
+        return tab;
     }));
 }
 
-function showPlanScreen() {
-    pl.results.hidden = true;
-    pl.resume.hidden = !plan;
-    if (plan) pl.resumeText.textContent = `In corso: ${planStatusText(plan)}`;
-    // Monitoring already running: nothing to resume, only end or replace.
-    pl.resumeGo.hidden = sessionId !== null;
-    pl.screen.hidden = false;
+// Without an active plan a tab only selects: Start begins it. With one, a
+// different tab replaces it (choosePlan asks first).
+function selectPlan(kind) {
+    if (plan) {
+        if (kind !== plan.kind) choosePlan(kind);
+        return;
+    }
+    selectedKind = kind;
+    renderPlan();
 }
 
 function startPlanTimer() {
@@ -885,15 +784,9 @@ async function choosePlan(kind) {
         alert(`Impossibile avviare la misurazione: ${err.message}`);
         return;
     }
-    pl.screen.hidden = true;
+    renderPlan();
     startPlanTimer();
     await startMeasurement();
-}
-
-async function resumePlan() {
-    pl.screen.hidden = true;
-    startPlanTimer();
-    if (sessionId === null) await startMeasurement();
 }
 
 // Ends the active plan (scheduled end or early) and shows its results.
@@ -906,7 +799,7 @@ async function finishPlan() {
         if (sessionId !== null || !els.btnStop.disabled) await stopMeasurement();
         const ended = await window.store.endPlan(plan.id);
         plan = null;
-        updatePlanBar();
+        renderPlan();
         showResults(await window.store.planReport(ended.id));
     } catch (err) {
         alert(`Errore nel chiudere la misurazione: ${err.message}`);
@@ -934,18 +827,17 @@ function fillList(ul, items) {
 }
 
 function showResults(r) {
-    pl.screen.hidden = true;
     if (!r) return;
     const s = r.summary, d = s.details, p = r.plan;
     res.title.textContent = `${p.title} · ${p.label}${p.ended_at == null ? ' (parziale)' : ''}`;
     res.period.textContent = `Dal ${formatDateTime(p.from)} al ${formatDateTime(p.to)} · ${formatMinutes(s.minutes)} monitorati`;
     if (s.score != null) {
         res.score.textContent = s.score;
-        res.score.style.color = s.level.color;
+        res.score.style.setProperty('--level', s.level.color);
         res.level.textContent = `Stress digitale: ${s.level.label}`;
     } else {
         res.score.textContent = '—';
-        res.score.style.color = '';
+        res.score.style.setProperty('--level', '');
         res.level.textContent = `Dati insufficienti: servono almeno ${STRESS_CONFIG.score.minMinutes} minuti monitorati.`;
     }
     res.stats.textContent = s.minutes
@@ -981,7 +873,7 @@ function showResults(r) {
     if (r.burnout) {
         const b = r.burnout;
         res.burnout.textContent = b.phase ? `${b.label} · rischio ${b.risk.toLowerCase()} — ${b.reason}` : `${b.label}. ${b.reason}`;
-        res.burnout.style.color = b.color || '';
+        res.burnout.style.setProperty('--level', b.color || '');
     }
     res.tipsSection.hidden = !r.tips.length;
     fillList(res.tips, r.tips);
@@ -992,7 +884,8 @@ function showResults(r) {
 }
 
 async function initPlans() {
-    renderPlanCards();
+    buildPlanTabs();
+    renderPlan();
     try {
         plan = await window.store.activePlan();
     } catch (err) {
@@ -1004,13 +897,13 @@ async function initPlans() {
         await finishPlan();
         return;
     }
+    renderPlan();
     if (plan) startPlanTimer();
-    showPlanScreen();
 }
 
 els.btnStart.addEventListener('click', () => {
-    // Monitoring always belongs to a plan: without one, choose it first.
-    if (!plan) showPlanScreen();
+    // Monitoring always belongs to a plan: without one, start the selected tab.
+    if (!plan) choosePlan(selectedKind);
     else startMeasurement();
 });
 els.btnStop.addEventListener('click',  stopMeasurement);
@@ -1022,11 +915,25 @@ pl.barEnd.addEventListener('click', () => {
 pl.barPartial.addEventListener('click', async () => {
     try { showResults(await window.store.planReport(plan?.id)); } catch (err) { alert(err.message); }
 });
-pl.resumeGo.addEventListener('click', resumePlan);
-pl.resumeEnd.addEventListener('click', finishPlan);
-pl.screenClose.addEventListener('click', () => { pl.screen.hidden = true; });
 res.btnClose.addEventListener('click', () => { pl.results.hidden = true; });
-res.btnNew.addEventListener('click', showPlanScreen);
+res.btnNew.addEventListener('click', () => {
+    pl.results.hidden = true;
+    pl.tabs.querySelector('[aria-pressed="true"]').focus();
+});
+
+// Side menu: scroll to a card and highlight it.
+const menu = $('menu');
+menu.addEventListener('click', (e) => {
+    const item = e.target.closest('.menu-item');
+    if (!item) return;
+    menu.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    item.setAttribute('aria-current', 'true');
+    const card = $(item.dataset.target);
+    card.scrollIntoView({ block: 'nearest' });
+    card.classList.remove('card-flash');
+    void card.offsetWidth; // restart the animation
+    card.classList.add('card-flash');
+});
 
 refreshHistory();
 initPlans();
