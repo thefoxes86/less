@@ -35,6 +35,7 @@ const { EmotionClassifier } = require('./emotion-classifier.js');
 const { EMOTIONAL_STATES } = require('./emotions.config.js');
 const { PLANS } = require('./plans.config.js');
 const STRESS_CONFIG = require('./stress.config.js');
+const { lineChart, columnChart, hideTip } = require('./charts.js');
 
 // === Replace with your real API key from https://physiology.presagetech.com/ ===
 // For a production app, fetch the key from OS secure storage (Keychain on
@@ -100,6 +101,42 @@ const VALIDATION_NAMES = Object.fromEntries(
 function clearReadouts() {
     els.readoutPulse.textContent     = '—';
     els.readoutBreathing.textContent = '—';
+    live.pulse = [];
+    live.breath = [];
+    drawLive();
+}
+
+// Live charts: the last 2 minutes of heart and breathing rate, redrawn at
+// most once a second.
+const LIVE_WINDOW_MS = 120_000;
+const live = { pulse: [], breath: [], drawn: 0, pending: false };
+
+function pushLive(list, value) {
+    const now = Date.now();
+    list.push({ t: now, v: value });
+    while (list.length && now - list[0].t > LIVE_WINDOW_MS) list.shift();
+    if (live.pending) return;
+    live.pending = true;
+    setTimeout(() => { live.pending = false; drawLive(); }, Math.max(0, 1000 - (now - live.drawn)));
+}
+
+function drawLive() {
+    live.drawn = Date.now();
+    const now = Date.now();
+    const time = (t) => new Date(t).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const draw = (container, list, unit, title) => lineChart(container, list.map((p) => ({
+        x: p.t, y: Math.round(p.v), tip: [`${Math.round(p.v)} ${unit}`, time(p.t)],
+    })), {
+        height: 120,
+        xDomain: [now - LIVE_WINDOW_MS, now],
+        yTicks: true,
+        endLabel: list.length ? `${Math.round(list.at(-1).v)} ${unit}` : '',
+        xLabels: [{ x: now - LIVE_WINDOW_MS, label: '−2 min', anchor: 'start' }, { x: now, label: 'now', anchor: 'end' }],
+        empty: 'The chart starts when the measurement starts.',
+        title,
+    });
+    draw($('live-pulse'), live.pulse, 'bpm', 'Heart rate over the last 2 minutes');
+    draw($('live-breath'), live.breath, '/min', 'Breathing over the last 2 minutes');
 }
 
 // State counters -------------------------------------------------------------
@@ -130,9 +167,15 @@ function handleMetrics(metrics) {
     // Live numeric readouts: latest sample in the windowed slice. Each
     // `metrics` event carries only the samples since the previous one.
     const br = lastValue(metrics.breathing?.rate);
-    if (br != null) els.readoutBreathing.textContent = br.toFixed(0);
+    if (br != null) {
+        els.readoutBreathing.textContent = br.toFixed(0);
+        pushLive(live.breath, br);
+    }
     const pr = lastValue(metrics.cardio?.pulseRate);
-    if (pr != null) els.readoutPulse.textContent = pr.toFixed(0);
+    if (pr != null) {
+        els.readoutPulse.textContent = pr.toFixed(0);
+        pushLive(live.pulse, pr);
+    }
 }
 
 // Emotional state -------------------------------------------------------------
@@ -148,7 +191,7 @@ function resetEmotion() {
     lastEmotionUpdate = 0;
     els.emotionLabel.textContent = '—';
     els.emotionScore.textContent = '';
-    els.emotionDetails.textContent = 'In attesa di dati…';
+    els.emotionDetails.textContent = 'Waiting for data…';
     els.emotionAlts.textContent = '';
     els.emotionCard.style.setProperty('--level', '');
 }
@@ -164,20 +207,20 @@ function updateEmotion(metrics) {
         `HR ${fmt(s.pulseRate)} bpm · Resp ${fmt(s.breathingRate)}/min · ` +
         `RMSSD ${fmt(s.hrvRmssd)} ms · SDNN ${fmt(s.hrvSdnn)} ms · ` +
         `Stress ${fmt(s.stressIndex)} · Blink ${fmt(s.blinkRate)}/min · ` +
-        `Parla ${s.talking == null ? '—' : Math.round(s.talking * 100) + '%'}`;
+        `Talking ${s.talking == null ? '—' : Math.round(s.talking * 100) + '%'}`;
 
     if (!state) {
         els.emotionLabel.textContent = '—';
         els.emotionScore.textContent = '';
-        els.emotionAlts.textContent = 'Servono più dati (attiva Cardio e/o Face).';
+        els.emotionAlts.textContent = 'More data needed (turn on Heart and/or Face).';
         return;
     }
     els.emotionLabel.textContent = state.label;
     els.emotionCard.style.setProperty('--level', state.color);
     els.emotionScore.textContent = state.fallback
-        ? `nessuno stato chiaro (${Math.round(state.score * 100)}%)`
+        ? `no clear state (${Math.round(state.score * 100)}%)`
         : `${Math.round(state.score * 100)}%`;
-    els.emotionAlts.textContent = 'Poi: ' + ranking
+    els.emotionAlts.textContent = 'Next: ' + ranking
         .filter((r) => r.id !== state.id)
         .slice(0, 3)
         .map((r) => `${r.label} ${Math.round(r.score * 100)}%`)
@@ -217,10 +260,17 @@ let qualityLastSent = null;
 let qualityTimer = null;
 let qualityStartedAt = 0;
 
+const QUALITY_TEXT = { good: 'Good signal', warn: 'Weak signal', bad: 'No signal' };
+
 function sendQuality(level) {
     if (level === qualityLastSent) return;
     qualityLastSent = level;
     window.appShell.setQuality(level);
+    // Same level on the camera, as a chip with dot and words.
+    const chip = $('quality');
+    chip.hidden = false;
+    chip.dataset.level = level;
+    $('quality-text').textContent = QUALITY_TEXT[level];
 }
 
 function evaluateQuality() {
@@ -249,6 +299,7 @@ function startQualityTracking() {
 }
 
 function stopQualityTracking() {
+    $('quality').hidden = true;
     clearInterval(qualityTimer);
     qualityTimer = null;
     qualitySamples = [];
@@ -280,10 +331,10 @@ async function startRecording() {
         minuteClassifier.reset();
         minuteFirstDataAt = null;
         minuteTimer = setInterval(flushMinute, MINUTE_MS);
-        els.historyStatus.textContent = '● registrazione in corso';
+        els.historyStatus.textContent = '● recording';
     } catch (err) {
         sessionId = null;
-        els.historyStatus.textContent = `Salvataggio non disponibile: ${err.message}`;
+        els.historyStatus.textContent = `Saving unavailable: ${err.message}`;
     }
 }
 
@@ -314,7 +365,7 @@ async function flushMinute() {
         refreshHistory();
     } catch (err) {
         console.error('[record] save failed:', err);
-        els.historyStatus.textContent = `Errore di salvataggio: ${err.message}`;
+        els.historyStatus.textContent = `Save error: ${err.message}`;
     }
 }
 
@@ -356,7 +407,7 @@ async function refreshHistory() {
     try {
         r = await window.store.report(30);
     } catch (err) {
-        els.wbTodaySub.textContent = `Report non disponibile: ${err.message}`;
+        els.wbTodaySub.textContent = `Report unavailable: ${err.message}`;
         return;
     }
     const t = r.today;
@@ -364,31 +415,31 @@ async function refreshHistory() {
     if (t.score != null) {
         els.wbScore.textContent = t.score;
         els.wbScore.style.setProperty('--level', t.level.color);
-        els.wbLevel.textContent = `Stress digitale di oggi: ${t.level.label}`;
+        els.wbLevel.textContent = `Today's digital stress: ${t.level.label}`;
     } else {
         els.wbScore.textContent = '—';
         els.wbScore.style.setProperty('--level', '');
-        els.wbLevel.textContent = 'Stress digitale di oggi';
+        els.wbLevel.textContent = "Today's digital stress";
     }
     els.wbTodaySub.textContent = t.minutes
-        ? `${formatMinutes(t.minutes)} monitorati · ${d.stressedMinutes} min sotto stress · ` +
-          `${d.breaks} pause · HR ${fmt(d.pulseRate)} · RMSSD ${fmt(d.hrvRmssd)} ms`
-        : 'Nessun dato registrato oggi.';
+        ? `${formatMinutes(t.minutes)} monitored · ${d.stressedMinutes} min under stress · ` +
+          `${d.breaks} breaks · HR ${fmt(d.pulseRate)} · RMSSD ${fmt(d.hrvRmssd)} ms`
+        : 'No data recorded today.';
 
     for (const [key, el] of Object.entries(els.wbBars)) {
         const v = t.components[key];
         el.style.width = v == null ? '0' : `${Math.round(v * 100)}%`;
         el.style.background = v == null ? '' : barColor(v);
-        el.parentElement.title = v == null ? 'Non misurato' : `${Math.round(v * 100)} / 100`;
+        el.parentElement.title = v == null ? 'Not measured' : `${Math.round(v * 100)} / 100`;
     }
 
     const o = r.overall;
     els.historyOverall.textContent = o.score != null
-        ? `${o.score} · ${o.level.label} (${o.scoredDays} ${o.scoredDays === 1 ? 'giorno' : 'giorni'}, ${formatMinutes(o.minutes)})`
-        : 'Nessun dato registrato.';
+        ? `${o.score} · ${o.level.label} (${o.scoredDays} ${o.scoredDays === 1 ? 'day' : 'days'}, ${formatMinutes(o.minutes)})`
+        : 'No data recorded.';
 
     const b = r.burnout;
-    els.wbBurnout.textContent = b.phase ? `${b.label} · rischio ${b.risk.toLowerCase()} — ${b.reason}` : `${b.label}. ${b.reason}`;
+    els.wbBurnout.textContent = b.phase ? `${b.label} · ${b.risk.toLowerCase()} risk — ${b.reason}` : `${b.label}. ${b.reason}`;
     els.wbBurnout.style.setProperty('--level', b.color || '');
 
     const days = r.days.slice(0, WB_DAYS_SHOWN).reverse();
@@ -396,7 +447,7 @@ async function refreshHistory() {
         const bar = document.createElement('div');
         bar.style.height = day.score == null ? '2px' : `${Math.max(4, day.score)}%`;
         if (day.level) bar.style.background = day.level.color;
-        bar.title = `${day.day}: ${day.score == null ? 'pochi dati' : day.score + ' · ' + day.level.label} (${formatMinutes(day.minutes)})`;
+        bar.title = `${day.day}: ${day.score == null ? 'not enough data' : day.score + ' · ' + day.level.label} (${formatMinutes(day.minutes)})`;
         return bar;
     }));
 
@@ -407,8 +458,139 @@ async function refreshHistory() {
     }));
 
     els.wbNote.textContent = (r.calibrating
-        ? `Calibrazione: sto imparando i tuoi valori a riposo (${r.baseline.minutes} min registrati nei giorni precedenti). Fino ad allora uso valori medi. `
-        : '') + 'Indicatore di benessere, non una diagnosi medica.';
+        ? `Calibration: learning your resting values (${r.baseline.minutes} min recorded on previous days). Until then, average values are used. `
+        : '') + 'A wellbeing indicator, not a medical assessment.';
+
+    renderToday(r);
+    renderCalibration(r);
+    refreshEmotions();
+}
+
+// Home: today, last 7 days, streak, tip -------------------------------------------
+function localDayOf(ms) {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function renderToday(r) {
+    const hour = new Date().getHours();
+    $('today-greeting').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const t = r.today;
+    $('today-line').textContent = !t.minutes
+        ? 'No measurements today: choose a plan above.'
+        : t.level
+            ? `You measured ${formatMinutes(t.minutes)} today: ${t.level.label.toLowerCase()} stress.`
+            : `You measured ${formatMinutes(t.minutes)} today: the score needs at least ${STRESS_CONFIG.score.minMinutes} minutes.`;
+    const score = $('today-score');
+    score.textContent = t.score ?? '—';
+    score.style.setProperty('--level', t.level?.color || '');
+    $('today-minutes').textContent = formatMinutes(t.minutes);
+
+    // Days in a row with at least one measured minute (today may still be empty).
+    const measured = new Set(r.days.filter((d) => d.minutes > 0).map((d) => d.day));
+    let streak = 0;
+    const day = new Date();
+    if (!measured.has(localDayOf(day))) day.setDate(day.getDate() - 1);
+    while (measured.has(localDayOf(day))) {
+        streak++;
+        day.setDate(day.getDate() - 1);
+    }
+    $('streak').textContent = streak;
+    $('streak-label').textContent = streak === 1 ? 'day in a row' : 'days in a row';
+
+    // Last 7 days, oldest first; today highlighted.
+    const byDay = new Map(r.days.map((d) => [d.day, d]));
+    const items = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const rep = byDay.get(localDayOf(d));
+        const name = i === 0 ? 'today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+        const date = d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+        items.push({
+            label: name,
+            value: rep?.score ?? null,
+            color: rep?.level?.color,
+            highlight: i === 0,
+            tip: rep?.score != null
+                ? [`${rep.score} · ${rep.level.label.toLowerCase()} stress`, `${date} · ${formatMinutes(rep.minutes)}`]
+                : ['No score', rep?.minutes ? `${date} · only ${formatMinutes(rep.minutes)}` : date],
+        });
+    }
+    columnChart($('week-chart'), items, { max: 100, height: 130, title: 'Digital stress over the last 7 days' });
+
+    // One tip per day, from the ones computed on your data.
+    const tips = r.tips.length ? r.tips : ['Every hour, take a few minutes away from the screen.'];
+    const dayIndex = Math.floor(Date.now() / 86_400_000);
+    $('tip-text').textContent = tips[dayIndex % tips.length];
+}
+
+// Wellbeing: calibration and time per emotion --------------------------------------
+function renderCalibration(r) {
+    const b = r.baseline;
+    const need = STRESS_CONFIG.baseline.minMinutes;
+    const done = Math.min(need, b.minutes);
+    $('calib-progress').style.width = `${b.personal ? 100 : Math.round((done / need) * 100)}%`;
+    $('calib-text').textContent = b.personal
+        ? `Done: these are your resting values, calculated over the last ${STRESS_CONFIG.baseline.historyDays} days. Every measurement is compared with them.`
+        : `In progress: ${done} of ${need} minutes measured on previous days. Until then, the app uses the average values below.`;
+    $('calib-pulse').textContent = `${fmt(b.pulseRate)} bpm`;
+    $('calib-breath').textContent = `${fmt(b.breathingRate)} /min`;
+    $('calib-hrv').textContent = `${fmt(b.hrvRmssd)} ms`;
+    $('calib-stress').textContent = fmt(b.stressIndex);
+}
+
+let emotionRange = 'today';
+let emotionData = null;
+
+async function refreshEmotions() {
+    try {
+        emotionData = await window.store.summary(30);
+    } catch (err) {
+        console.error('[emotions] load failed:', err);
+        return;
+    }
+    renderEmotions();
+}
+
+function renderEmotions() {
+    const list = (emotionRange === 'today' ? emotionData?.today.emotions : emotionData?.overall.emotions) || [];
+    const ul = $('emotion-bars');
+    if (!list.length) {
+        const li = document.createElement('li');
+        li.className = 'result-empty';
+        li.textContent = emotionRange === 'today' ? 'No emotional state recorded today.' : 'No emotional state recorded yet.';
+        ul.replaceChildren(li);
+        return;
+    }
+    const max = Math.max(...list.map((e) => e.minutes));
+    ul.replaceChildren(...list.map((e) => {
+        const li = document.createElement('li');
+        li.className = 'hbar';
+        const name = document.createElement('span');
+        name.className = 'hbar-name';
+        name.textContent = emotionLabel(e.emotion);
+        const track = document.createElement('span');
+        track.className = 'hbar-track';
+        const fill = document.createElement('span');
+        fill.className = 'hbar-fill';
+        fill.style.width = `${Math.max(2, (e.minutes / max) * 100)}%`;
+        const value = document.createElement('span');
+        value.className = 'hbar-value';
+        value.textContent = formatMinutes(e.minutes);
+        track.append(fill, value);
+        li.append(name, track);
+        return li;
+    }));
+}
+
+for (const btn of document.querySelectorAll('.segmented [data-range]')) {
+    btn.addEventListener('click', () => {
+        emotionRange = btn.dataset.range;
+        for (const b of document.querySelectorAll('.segmented [data-range]')) b.setAttribute('aria-pressed', String(b === btn));
+        renderEmotions();
+    });
 }
 
 function buildSdk() {
@@ -453,6 +635,7 @@ function buildSdk() {
             els.btnReset.disabled = false;
             // Monitoring stopped: grey badge, and bring the window back so
             // the error is visible.
+            cancelHideNotice();
             stopQualityTracking();
             window.appShell.setMonitoring(false);
             window.appShell.showWindow();
@@ -464,6 +647,7 @@ function buildSdk() {
             els.btnStop.disabled = true;
             els.btnReset.disabled = false;
         }
+        updateActivePath();
     });
 
     sdk.on('validationStatus', (code, timestampUs, hint) => {
@@ -538,7 +722,8 @@ async function listCameras() {
     return all.filter((d) => d.kind === 'videoinput');
 }
 
-async function openCamera() {
+// The RGB camera (never the IR one) at 720p.
+async function cameraConstraints() {
     let cams = await listCameras();
     if (cams.some((c) => !c.label)) {
         // Device labels are only exposed after camera permission is granted.
@@ -547,15 +732,19 @@ async function openCamera() {
         cams = await listCameras();
     }
     const rgb = cams.find((c) => !IR_LABEL.test(c.label));
-
-    const stream = await navigator.mediaDevices.getUserMedia({
+    return {
         video: {
             width:     { ideal: 1280 },
             height:    { ideal: 720 },
             frameRate: { ideal: 30 },
             ...(rgb ? { deviceId: { exact: rgb.deviceId } } : { facingMode: 'user' }),
         },
-    });
+    };
+}
+
+async function openCamera() {
+    stopCameraTest();   // the measurement needs the camera
+    const stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints());
 
     const track = stream.getVideoTracks()[0];
     console.log(`[sample] camera: ${track.label}`);
@@ -588,6 +777,41 @@ function closeCamera() {
     els.preview.srcObject = null;
 }
 
+// Camera test (Settings): framing and light, before measuring.
+const cam = { btn: $('cam-test'), video: $('cam-video'), empty: $('cam-empty'), stream: null };
+
+function stopCameraTest() {
+    if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
+    cam.stream = null;
+    cam.video.srcObject = null;
+    cam.empty.hidden = false;
+    cam.empty.textContent = 'Turn on the camera to check the light and framing before you start.';
+    cam.btn.textContent = 'Turn on';
+    cam.btn.setAttribute('aria-pressed', 'false');
+}
+
+async function toggleCameraTest() {
+    if (cam.stream) { stopCameraTest(); return; }
+    if (isRecording() || activeStream) {
+        cam.empty.textContent = 'The camera is already in use by the measurement: see the preview in Measure.';
+        return;
+    }
+    cam.btn.disabled = true;
+    try {
+        cam.stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints());
+        cam.video.srcObject = cam.stream;
+        cam.video.play().catch(() => {});
+        cam.empty.hidden = true;
+        cam.btn.textContent = 'Turn off';
+        cam.btn.setAttribute('aria-pressed', 'true');
+    } catch (err) {
+        cam.empty.textContent = `Camera unavailable: ${err.message}`;
+    } finally {
+        cam.btn.disabled = false;
+    }
+}
+cam.btn.addEventListener('click', toggleCameraTest);
+
 // UI handlers ----------------------------------------------------------------
 async function startMeasurement() {
     els.btnStart.disabled = true;
@@ -605,10 +829,10 @@ async function startMeasurement() {
         sdk.useMediaStream(stream);
         await sdk.start();
         await startRecording();
-        // Monitoring runs in the background: shrink to the top-bar badge.
         window.appShell.setMonitoring(true);
         startQualityTracking();
-        window.appShell.hideToTray();
+        // Monitoring runs in the background: warn, then shrink to the top-bar badge.
+        showHideNotice();
     } catch (err) {
         closeCamera();
         els.errorBanner.hidden = false;
@@ -617,9 +841,11 @@ async function startMeasurement() {
         els.btnStart.disabled = false;
         setTogglesEnabled(true);
     }
+    updateActivePath();
 }
 
 async function stopMeasurement() {
+    cancelHideNotice();
     els.btnStop.disabled = true;
     await stopRecording();
     try { if (sdk) await sdk.stop(); } catch (err) {
@@ -636,6 +862,7 @@ async function stopMeasurement() {
     }
     els.btnStart.disabled = false;
     setTogglesEnabled(true);
+    updateActivePath();
 }
 
 async function resetSession() {
@@ -656,22 +883,40 @@ async function resetSession() {
 }
 
 // Measurement plans ------------------------------------------------------------
-// Tabs at the top → choose 1 h / 4 h / 1 day / 1 week / continuous. The plan is
-// stored in SQLite (db.js), so a day or week survives app restarts. When it
-// ends, monitoring stops, the window comes back and shows the results.
+// Home → one card per plan (1 h / 4 h / 1 day / 1 week). The plan is stored in
+// SQLite (db.js), so a day or week survives app restarts. When it ends,
+// monitoring stops, the window comes back and shows the results.
 const PLAN_CHECK_MS = 10_000;
+const HIDE_DELAY_S = 10;    // countdown before the window shrinks to the tray badge
+const RECENT_RESULTS = 3;   // finished sessions listed on the home page
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const pl = {
     bar:          $('plan-bar'),
     barText:      $('plan-bar-text'),
     barPartial:   $('plan-bar-partial'),
     barEnd:       $('plan-bar-end'),
-    tabs:         $('plan-tabs'),
+    cards:        $('plan-cards'),
     title:        $('hero-title'),
     sub:          $('hero-sub'),
     desc:         $('plan-desc'),
     includes:     $('plan-includes'),
     time:         $('plan-time'),
     timeLabel:    $('plan-time-label'),
+    path:         $('active-path'),
+    pathText:     $('active-path-text'),
+    newSession:   $('btn-new-session'),
+    openEmpty:    $('open-empty'),
+    openBody:     $('open-body'),
+    openTitle:    $('open-title'),
+    openState:    $('open-state'),
+    openProgress: $('open-progress'),
+    openDone:     $('open-done'),
+    openLeft:     $('open-left'),
+    openGo:       $('open-go'),
+    openEnd:      $('open-end'),
+    recent:       $('recent-results'),
+    all:          $('all-results'),
+    seeAll:       $('btn-see-all'),
     results:      $('results-screen'),
 };
 const res = {
@@ -682,21 +927,25 @@ const res = {
     bars: { physiology: $('res-bar-physiology'), emotions: $('res-bar-emotions'), habits: $('res-bar-habits') },
     btnNew: $('res-new'), btnClose: $('res-close'),
 };
+const hn = { box: $('hide-notice'), count: $('hide-count'), bar: $('hide-bar'), now: $('hide-now'), keep: $('hide-keep') };
 let plan = null;      // active plan row from the DB, or null
-let selectedKind = Object.keys(PLANS)[0]; // tab shown; the active plan's kind when there is one
 let planTimer = null;
 let finishingPlan = false;
+let hideTimer = null;
+
+// Starting or running (Stop is enabled only then).
+const isRecording = () => !els.btnStop.disabled;
 
 function formatDuration(ms) {
     const min = Math.max(0, Math.round(ms / 60_000));
     const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
-    if (d) return `${d} g${h ? ` ${h} h` : ''}`;
+    if (d) return `${d} d${h ? ` ${h} h` : ''}`;
     if (h) return `${h} h${m ? ` ${m} min` : ''}`;
     return `${m} min`;
 }
 
 function formatDateTime(ms) {
-    return new Date(ms).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function levelColor(score) {
@@ -704,87 +953,167 @@ function levelColor(score) {
     return (STRESS_CONFIG.score.levels.find((l) => score <= l.max) || STRESS_CONFIG.score.levels.at(-1)).color;
 }
 
-function planStatusText(p) {
+function planName(p) {
     const cfg = PLANS[p.kind];
-    if (p.ends_at == null) return `${cfg.title} · in corso da ${formatDuration(Date.now() - p.started_at)}`;
-    return `${cfg.title} (${cfg.label}) · restano ${formatDuration(p.ends_at - Date.now())}`;
+    return `${cfg.title} · ${cfg.label}`;
 }
 
-function updatePlanBar() {
+function planStatusText(p) {
+    if (p.ends_at == null) return `${planName(p)} · running for ${formatDuration(Date.now() - p.started_at)}`;
+    return `${planName(p)} · ${formatDuration(p.ends_at - Date.now())} left`;
+}
+
+// Views ------------------------------------------------------------------------
+const menu = $('menu');
+const views = [...document.querySelectorAll('.view')];
+
+function setView(name) {
+    document.body.dataset.view = name;   // moves the background (styles.css)
+    hideTip();
+    if (name !== 'settings') stopCameraTest();
+    for (const v of views) v.hidden = v.dataset.view !== name;
+    for (const item of menu.querySelectorAll('.menu-item')) {
+        if (item.dataset.view === name) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    }
+    document.querySelector('main').scrollTop = 0;
+}
+
+// Plan state on every view ------------------------------------------------------
+// Elapsed / remaining time: measurement view and the open session on Home.
+function updatePlanTimes() {
     pl.bar.hidden = !plan;
-    if (plan) pl.barText.textContent = planStatusText(plan);
+    $('plan-ring').classList.toggle('has-progress', plan?.ends_at != null);
+    pl.openEmpty.hidden = !!plan;
+    pl.openBody.hidden = !plan;
     if (!plan) {
-        pl.time.textContent = PLANS[selectedKind].durationMs == null ? 'Senza fine' : PLANS[selectedKind].label;
-        pl.timeLabel.textContent = 'Durata';
-    } else if (plan.ends_at == null) {
-        pl.time.textContent = formatDuration(Date.now() - plan.started_at);
-        pl.timeLabel.textContent = 'Trascorso';
+        pl.time.textContent = '—';
+        pl.timeLabel.textContent = 'Remaining';
+        return;
+    }
+    pl.barText.textContent = planStatusText(plan);
+    const done = Date.now() - plan.started_at;
+    pl.openTitle.textContent = planName(plan);
+    pl.openDone.textContent = `Done: ${formatDuration(done)}`;
+    const progress = pl.openProgress.parentElement;
+    if (plan.ends_at == null) {
+        pl.time.textContent = formatDuration(done);
+        pl.timeLabel.textContent = 'Elapsed';
+        pl.openLeft.textContent = 'No end';
+        progress.hidden = true;
     } else {
-        pl.time.textContent = formatDuration(plan.ends_at - Date.now());
-        pl.timeLabel.textContent = 'Rimanente';
+        const left = plan.ends_at - Date.now();
+        pl.time.textContent = formatDuration(left);
+        pl.timeLabel.textContent = 'Remaining';
+        pl.openLeft.textContent = `Left: ${formatDuration(left)}`;
+        progress.hidden = false;
+        const pct = Math.min(100, (done / (plan.ends_at - plan.started_at)) * 100);
+        pl.openProgress.style.width = `${pct}%`;
+        $('ring-fill').style.strokeDashoffset = String(100 - pct);
     }
 }
 
-// Tabs, hero title and description of the selected plan.
+// Top bar tab and open-session state: recording or paused.
+function updateActivePath() {
+    const recording = !!plan && isRecording();
+    pl.path.classList.toggle('is-active', !!plan);
+    pl.path.classList.toggle('is-recording', recording);
+    pl.pathText.textContent = plan ? planName(plan) : 'No active plan';
+    pl.path.title = !plan ? '' : recording ? 'Recording' : 'Paused';
+    pl.openState.textContent = recording ? 'Recording' : 'Paused';
+    pl.openState.className = recording ? 'status status-running' : 'status';
+    pl.openGo.textContent = recording ? 'Open' : 'Resume';
+}
+
 function renderPlan() {
-    if (plan) selectedKind = plan.kind;
-    const cfg = PLANS[selectedKind];
-    for (const tab of pl.tabs.children) {
-        tab.setAttribute('aria-pressed', String(tab.dataset.kind === selectedKind));
-        tab.querySelector('.plan-tab-active').hidden = plan?.kind !== tab.dataset.kind;
-    }
-    pl.title.textContent = cfg.title;
-    pl.sub.textContent = cfg.label;
-    pl.desc.textContent = cfg.description;
-    fillList(pl.includes, cfg.results);
-    updatePlanBar();
+    const cfg = plan && PLANS[plan.kind];
+    pl.title.textContent = cfg ? cfg.title : 'No session';
+    pl.sub.textContent = cfg ? cfg.label : 'Choose a plan on Home';
+    pl.desc.textContent = cfg ? cfg.description : 'No active plan: choose one on Home.';
+    fillList(pl.includes, cfg ? cfg.results : []);
+    for (const card of pl.cards.children) card.classList.toggle('is-active', plan?.kind === card.dataset.kind);
+    updatePlanTimes();
+    updateActivePath();
 }
 
-function buildPlanTabs() {
-    pl.tabs.replaceChildren(...Object.entries(PLANS).map(([kind, cfg]) => {
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.className = 'plan-tab';
-        tab.dataset.kind = kind;
-        const active = document.createElement('span');
-        active.className = 'plan-tab-active';
-        active.textContent = 'in corso';
-        tab.append(cfg.label, active);
-        tab.addEventListener('click', () => selectPlan(kind));
-        return tab;
+function buildPlanCards() {
+    pl.cards.replaceChildren(...Object.entries(PLANS).filter(([, cfg]) => !cfg.hidden).map(([kind, cfg]) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'plan-card';
+        card.dataset.kind = kind;
+        const badge = document.createElement('span');
+        badge.className = 'plan-card-badge';
+        badge.textContent = 'Running';
+        // Icon on a raised tile, and the duration as a big number ("4" + "hours").
+        const head = document.createElement('div');
+        head.className = 'plan-card-head';
+        const tile = document.createElement('span');
+        tile.className = 'plan-card-tile';
+        const icon = document.createElementNS(SVG_NS, 'svg');
+        icon.setAttribute('class', 'art plan-card-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS(SVG_NS, 'use');
+        use.setAttribute('href', `#${cfg.icon}`);
+        icon.append(use);
+        tile.append(icon);
+        const [, num = '', unit = cfg.label] = cfg.label.match(/^(\d+)\s+(.*)$/) || [];
+        const sub = document.createElement('div');
+        sub.className = 'plan-card-duration';
+        sub.setAttribute('aria-label', cfg.label);
+        const n = document.createElement('span');
+        n.className = 'plan-card-num';
+        n.textContent = num;
+        const u = document.createElement('span');
+        u.className = 'plan-card-unit';
+        u.textContent = unit;
+        sub.append(n, u);
+        head.append(tile, sub);
+        const title = document.createElement('div');
+        title.className = 'plan-card-title';
+        title.textContent = cfg.title;
+        const desc = document.createElement('div');
+        desc.className = 'plan-card-desc';
+        desc.textContent = cfg.description;
+        const list = document.createElement('ul');
+        fillList(list, cfg.results);
+        card.append(badge, head, title, desc, list);
+        card.addEventListener('click', () => openPlan(kind));
+        return card;
     }));
 }
 
-// Without an active plan a tab only selects: Start begins it. With one, a
-// different tab replaces it (choosePlan asks first).
-function selectPlan(kind) {
-    if (plan) {
-        if (kind !== plan.kind) choosePlan(kind);
+// Card of the plan already open → back to its measurement (resumed if paused).
+// Another card → a new session (choosePlan asks before replacing).
+function openPlan(kind) {
+    if (plan?.kind !== kind) {
+        choosePlan(kind);
         return;
     }
-    selectedKind = kind;
-    renderPlan();
+    setView('measure');
+    if (!els.btnStart.disabled && !isRecording()) startMeasurement();
 }
 
 function startPlanTimer() {
     clearInterval(planTimer);
-    updatePlanBar();
+    updatePlanTimes();
     planTimer = setInterval(() => {
-        updatePlanBar();
+        updatePlanTimes();
         if (plan?.ends_at != null && Date.now() >= plan.ends_at) finishPlan();
     }, PLAN_CHECK_MS);
 }
 
 async function choosePlan(kind) {
-    if (plan && !confirm('C\'è già una misurazione in corso. Vuoi terminarla e iniziarne una nuova?')) return;
+    if (plan && !confirm('A session is already running. End it and start a new one?')) return;
     try {
-        if (sessionId !== null || !els.btnStop.disabled) await stopMeasurement();
+        if (sessionId !== null || isRecording()) await stopMeasurement();
         plan = await window.store.startPlan(kind);
     } catch (err) {
-        alert(`Impossibile avviare la misurazione: ${err.message}`);
+        alert(`Could not start the session: ${err.message}`);
         return;
     }
     renderPlan();
+    setView('measure');
     startPlanTimer();
     await startMeasurement();
 }
@@ -796,25 +1125,208 @@ async function finishPlan() {
     clearInterval(planTimer);
     planTimer = null;
     try {
-        if (sessionId !== null || !els.btnStop.disabled) await stopMeasurement();
+        if (sessionId !== null || isRecording()) await stopMeasurement();
         const ended = await window.store.endPlan(plan.id);
         plan = null;
         renderPlan();
+        refreshResults();
         showResults(await window.store.planReport(ended.id));
     } catch (err) {
-        alert(`Errore nel chiudere la misurazione: ${err.message}`);
+        alert(`Error while ending the session: ${err.message}`);
     } finally {
         finishingPlan = false;
         window.appShell.showWindow();
     }
 }
 
+// "The window closes in 10 s" popup ---------------------------------------------
+// Shown once monitoring has started. When the countdown ends (or on "Close
+// now") the window shrinks to the heart badge in the top bar.
+function showHideNotice() {
+    clearInterval(hideTimer);
+    let left = HIDE_DELAY_S;
+    const render = () => { hn.count.textContent = `${left} ${left === 1 ? 'second' : 'seconds'}`; };
+    render();
+    hn.box.style.setProperty('--countdown', `${HIDE_DELAY_S}s`);
+    hn.bar.classList.remove('is-running');
+    hn.box.hidden = false;
+    void hn.bar.offsetWidth; // restart the bar animation
+    hn.bar.classList.add('is-running');
+    hn.now.focus();
+    hideTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) hideNow();
+        else render();
+    }, 1000);
+}
+
+function cancelHideNotice() {
+    clearInterval(hideTimer);
+    hideTimer = null;
+    hn.box.hidden = true;
+}
+
+function hideNow() {
+    cancelHideNotice();
+    window.appShell.hideToTray();
+}
+
+// Finished sessions: latest on Home, all on the Results page -------------------
+let resultsAll = [];        // finished sessions, most recent first
+let resultFilter = 'all';   // plan kind shown on the Results page
+
+const average = (list) => {
+    const scores = list.map((r) => r.score).filter((s) => s != null);
+    return scores.length ? Math.round(scores.reduce((a, s) => a + s, 0) / scores.length) : null;
+};
+
+const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// avg: compare the score with it (lower stress is better).
+function resultItem(r, avg) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'result-item';
+    const score = document.createElement('div');
+    score.className = 'result-score';
+    score.textContent = r.score ?? '—';
+    if (r.level) score.style.setProperty('--level', r.level.color);
+    const text = document.createElement('div');
+    text.className = 'result-text';
+    const title = document.createElement('div');
+    title.className = 'result-title';
+    title.textContent = `${r.title} · ${r.label}`;
+    const meta = document.createElement('div');
+    meta.className = 'result-meta';
+    meta.textContent = `${formatDateTime(r.from)} → ${formatDateTime(r.to)} · ${formatMinutes(r.minutes)} monitored` +
+        (r.level ? ` · ${r.level.label.toLowerCase()} stress` : '');
+    text.append(title, meta);
+    btn.append(score, text);
+    if (avg != null && r.score != null) {
+        const diff = r.score - avg;
+        const delta = document.createElement('span');
+        delta.className = `result-delta ${diff < 0 ? 'is-better' : diff > 0 ? 'is-worse' : ''}`;
+        delta.textContent = diff < 0 ? `↓ ${-diff} below average` : diff > 0 ? `↑ ${diff} above average` : 'on average';
+        btn.append(delta);
+    }
+    const arrow = document.createElement('span');
+    arrow.className = 'result-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '›';
+    btn.append(arrow);
+    btn.addEventListener('click', () => openResult(r.id));
+    li.append(btn);
+    return li;
+}
+
+async function openResult(id) {
+    try { showResults(await window.store.planReport(id)); } catch (err) { alert(err.message); }
+}
+
+function emptyItem(text) {
+    const li = document.createElement('li');
+    li.className = 'result-empty';
+    li.textContent = text;
+    return li;
+}
+
+function renderResults() {
+    const list = resultFilter === 'all' ? resultsAll : resultsAll.filter((r) => r.kind === resultFilter);
+    const avg = average(list);
+    const name = resultFilter === 'all' ? '' : ` ${PLANS[resultFilter].title}`;
+    pl.all.replaceChildren(...(list.length ? list.map((r) => resultItem(r, list.length > 1 ? avg : null)) : [emptyItem('No finished sessions.')]));
+
+    const points = [...list].reverse().map((r) => ({
+        x: r.to,
+        y: r.score,
+        id: r.id,
+        color: r.level?.color,
+        tip: [r.score == null ? 'No score' : `${r.score} · ${r.level.label.toLowerCase()} stress`, `${r.title} · ${formatDateTime(r.to)}`],
+    }));
+    const scored = points.filter((p) => p.y != null);
+    lineChart($('results-chart'), points, {
+        height: 180,
+        yDomain: [0, 100],
+        yTicks: true,
+        dots: true,
+        reference: scored.length > 1 ? { y: avg, label: `${name ? name.trim() + ' average' : 'Average'} ${avg}` } : null,
+        xLabels: scored.length ? [
+            { x: scored[0].x, label: shortDate(scored[0].x), anchor: scored.length > 1 ? 'start' : 'middle' },
+            ...(scored.length > 1 ? [{ x: scored.at(-1).x, label: shortDate(scored.at(-1).x), anchor: 'end' }] : []),
+        ] : [],
+        empty: 'No session with a score to show.',
+        title: `Stress score of the${name} sessions`,
+        onPick: (p) => openResult(p.id),
+    });
+
+    for (const chip of $('result-filters').children) chip.setAttribute('aria-pressed', String(chip.dataset.kind === resultFilter));
+}
+
+function buildResultFilters() {
+    const kinds = Object.entries(PLANS).filter(([kind, cfg]) => !cfg.hidden || resultsAll.some((r) => r.kind === kind));
+    $('result-filters').replaceChildren(...[['all', { title: 'All' }], ...kinds].map(([kind, cfg]) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'filter-chip';
+        chip.dataset.kind = kind;
+        chip.textContent = cfg.title;
+        chip.addEventListener('click', () => {
+            resultFilter = kind;
+            renderResults();
+        });
+        return chip;
+    }));
+}
+
+async function refreshResults() {
+    try {
+        resultsAll = await window.store.planHistory(200);
+    } catch (err) {
+        console.error('[results] load failed:', err);
+        resultsAll = [];
+    }
+    const avg = average(resultsAll);
+    pl.recent.replaceChildren(...(resultsAll.length
+        ? resultsAll.slice(0, RECENT_RESULTS).map((r) => resultItem(r, resultsAll.length > 1 ? avg : null))
+        : [emptyItem('No finished sessions yet: results will appear here.')]));
+    pl.seeAll.hidden = resultsAll.length <= RECENT_RESULTS;
+    buildResultFilters();
+    renderResults();
+}
+
+// CSV: comma-separated, BOM so Excel reads it as UTF-8.
+function exportResults() {
+    const list = resultFilter === 'all' ? resultsAll : resultsAll.filter((r) => r.kind === resultFilter);
+    const avg = average(list);
+    const cell = (v) => {
+        const s = v == null ? '' : String(v);
+        return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [['Plan', 'Duration', 'Start', 'End', 'Minutes monitored', 'Stress score', 'Level', 'Difference from average']];
+    for (const r of list) {
+        rows.push([r.title, r.label, formatDateTime(r.from), formatDateTime(r.to), r.minutes, r.score,
+            r.level?.label, r.score != null && avg != null ? r.score - avg : null]);
+    }
+    const csv = '\ufeff' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `results-${localDayOf(Date.now())}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+$('btn-export').addEventListener('click', exportResults);
+
+// Results popup ---------------------------------------------------------------
 function fillBars(bars, components) {
     for (const [key, el] of Object.entries(bars)) {
         const v = components?.[key];
         el.style.width = v == null ? '0' : `${Math.round(v * 100)}%`;
         el.style.background = v == null ? '' : barColor(v);
-        el.parentElement.title = v == null ? 'Non misurato' : `${Math.round(v * 100)} / 100`;
+        el.parentElement.title = v == null ? 'Not measured' : `${Math.round(v * 100)} / 100`;
     }
 }
 
@@ -829,26 +1341,26 @@ function fillList(ul, items) {
 function showResults(r) {
     if (!r) return;
     const s = r.summary, d = s.details, p = r.plan;
-    res.title.textContent = `${p.title} · ${p.label}${p.ended_at == null ? ' (parziale)' : ''}`;
-    res.period.textContent = `Dal ${formatDateTime(p.from)} al ${formatDateTime(p.to)} · ${formatMinutes(s.minutes)} monitorati`;
+    res.title.textContent = `${p.title} · ${p.label}${p.ended_at == null ? ' (partial)' : ''}`;
+    res.period.textContent = `From ${formatDateTime(p.from)} to ${formatDateTime(p.to)} · ${formatMinutes(s.minutes)} monitored`;
     if (s.score != null) {
         res.score.textContent = s.score;
         res.score.style.setProperty('--level', s.level.color);
-        res.level.textContent = `Stress digitale: ${s.level.label}`;
+        res.level.textContent = `Digital stress: ${s.level.label}`;
     } else {
         res.score.textContent = '—';
         res.score.style.setProperty('--level', '');
-        res.level.textContent = `Dati insufficienti: servono almeno ${STRESS_CONFIG.score.minMinutes} minuti monitorati.`;
+        res.level.textContent = `Not enough data: at least ${STRESS_CONFIG.score.minMinutes} monitored minutes are needed.`;
     }
     res.stats.textContent = s.minutes
-        ? `${d.stressedMinutes} min sotto stress · ${d.breaks} pause · tratto più lungo ${d.longestStretch} min · ` +
+        ? `${d.stressedMinutes} min under stress · ${d.breaks} breaks · longest stretch ${d.longestStretch} min · ` +
           `HR ${fmt(d.pulseRate)} bpm · Resp ${fmt(d.breathingRate)}/min · RMSSD ${fmt(d.hrvRmssd)} ms`
         : '';
     fillBars(res.bars, s.components);
 
     res.timelineLabel.textContent = r.timelineKind === 'load'
-        ? `Carico fisico (battito, respiro, HRV) ogni ${r.timelineUnit}`
-        : 'Punteggio di stress giorno per giorno';
+        ? `Physical load (heart rate, breathing, HRV) every ${r.timelineUnit}`
+        : 'Stress score day by day';
     const every = Math.ceil(r.timeline.length / 12); // keep labels readable
     res.timeline.replaceChildren(...r.timeline.map((b, i) => {
         const col = document.createElement('div');
@@ -857,7 +1369,7 @@ function showResults(r) {
         bar.className = 'res-col-bar';
         bar.style.height = b.value == null ? '2px' : `${Math.max(4, b.value)}%`;
         if (b.value != null) bar.style.background = levelColor(b.value);
-        col.title = `${b.label}: ${b.value == null ? 'nessun dato' : b.value + '/100'} (${formatMinutes(b.minutes)})`;
+        col.title = `${b.label}: ${b.value == null ? 'no data' : b.value + '/100'} (${formatMinutes(b.minutes)})`;
         col.append(bar);
         if (i % every === 0) {
             const label = document.createElement('div');
@@ -872,20 +1384,19 @@ function showResults(r) {
     res.burnoutRow.hidden = !r.burnout;
     if (r.burnout) {
         const b = r.burnout;
-        res.burnout.textContent = b.phase ? `${b.label} · rischio ${b.risk.toLowerCase()} — ${b.reason}` : `${b.label}. ${b.reason}`;
+        res.burnout.textContent = b.phase ? `${b.label} · ${b.risk.toLowerCase()} risk — ${b.reason}` : `${b.label}. ${b.reason}`;
         res.burnout.style.setProperty('--level', b.color || '');
     }
     res.tipsSection.hidden = !r.tips.length;
     fillList(res.tips, r.tips);
     res.note.textContent = (r.calibrating
-        ? 'Calibrazione in corso: con pochi dati dei giorni precedenti confronto i valori con medie generali. '
-        : '') + 'Indicatore di benessere, non una diagnosi medica.';
+        ? 'Calibration in progress: with little data from previous days, values are compared with general averages. '
+        : '') + 'A wellbeing indicator, not a medical assessment.';
     pl.results.hidden = false;
 }
 
 async function initPlans() {
-    buildPlanTabs();
-    renderPlan();
+    buildPlanCards();
     try {
         plan = await window.store.activePlan();
     } catch (err) {
@@ -895,50 +1406,53 @@ async function initPlans() {
     if (plan?.ends_at != null && Date.now() >= plan.ends_at) {
         // Ended while the app was closed: show its results.
         await finishPlan();
-        return;
+    } else {
+        renderPlan();
+        if (plan) startPlanTimer();
     }
-    renderPlan();
-    if (plan) startPlanTimer();
+    refreshResults();
 }
 
 els.btnStart.addEventListener('click', () => {
-    // Monitoring always belongs to a plan: without one, start the selected tab.
-    if (!plan) choosePlan(selectedKind);
+    // Monitoring always belongs to a plan: without one, choose it on Home.
+    if (!plan) setView('home');
     else startMeasurement();
 });
 els.btnStop.addEventListener('click',  stopMeasurement);
 els.btnReset.addEventListener('click', resetSession);
 
-pl.barEnd.addEventListener('click', () => {
-    if (confirm('Terminare la misurazione e vedere i risultati?')) finishPlan();
-});
+const confirmEnd = () => {
+    if (confirm('End the session and see the results?')) finishPlan();
+};
+pl.barEnd.addEventListener('click', confirmEnd);
+pl.openEnd.addEventListener('click', confirmEnd);
 pl.barPartial.addEventListener('click', async () => {
     try { showResults(await window.store.planReport(plan?.id)); } catch (err) { alert(err.message); }
 });
+pl.openGo.addEventListener('click', () => plan && openPlan(plan.kind));
+pl.newSession.addEventListener('click', () => setView('home'));
+pl.seeAll.addEventListener('click', () => setView('results'));
 res.btnClose.addEventListener('click', () => { pl.results.hidden = true; });
 res.btnNew.addEventListener('click', () => {
     pl.results.hidden = true;
-    pl.tabs.querySelector('[aria-pressed="true"]').focus();
+    setView('home');
 });
 
-// Side menu: scroll to a card and highlight it.
-const menu = $('menu');
+hn.now.addEventListener('click', hideNow);
+hn.keep.addEventListener('click', cancelHideNotice);
+hn.box.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cancelHideNotice();
+});
+
 menu.addEventListener('click', (e) => {
     const item = e.target.closest('.menu-item');
-    if (!item) return;
-    menu.querySelector('[aria-current]')?.removeAttribute('aria-current');
-    item.setAttribute('aria-current', 'true');
-    const card = $(item.dataset.target);
-    card.scrollIntoView({ block: 'nearest' });
-    card.classList.remove('card-flash');
-    void card.offsetWidth; // restart the animation
-    card.classList.add('card-flash');
+    if (item) setView(item.dataset.view);
 });
 
 refreshHistory();
 initPlans();
 
-// Tray menu → "Ferma monitoraggio".
+// Tray menu → "Stop monitoring".
 window.appShell.onStopRequested(() => {
     if (!els.btnStop.disabled) stopMeasurement();
 });

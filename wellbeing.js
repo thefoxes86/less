@@ -176,8 +176,8 @@ function burnoutRisk(scored, base) {
     const b = C.burnout;
     const recent = scored.slice(0, b.windowDays);
     if (recent.length < b.minDays) {
-        return { phase: null, label: 'Dati insufficienti', risk: null, color: null,
-            days: recent.length, highDays: null, reason: `Servono almeno ${b.minDays} giorni con dati.` };
+        return { phase: null, label: 'Not enough data', risk: null, color: null,
+            days: recent.length, highDays: null, reason: `Needs at least ${b.minDays} days with data.` };
     }
     const highDays = recent.filter((d) => d.score >= C.score.highDay).length;
     const rmssd = mean(recent.map((d) => d.details.hrvRmssd));
@@ -190,13 +190,13 @@ function burnoutRisk(scored, base) {
     if (highDays >= 1) phase = 'alarm';
     if (highDays >= b.resistanceDays) phase = 'resistance';
     if (highDays >= b.exhaustionDays || (highDays >= b.resistanceDays && (hrvDown || tired))) phase = 'exhaustion';
-    reasons.push(`${highDays} giorni su ${recent.length} con stress alto`);
+    reasons.push(`${highDays} of ${recent.length} days with high stress`);
     const signs = [];
-    if (hrvDown) signs.push('HRV sotto la tua media');
-    if (tired) signs.push('stanchezza frequente');
+    if (hrvDown) signs.push('HRV below your average');
+    if (tired) signs.push('frequent tiredness');
     if (signs.length) {
         // They raise the phase only together with repeated high-stress days.
-        reasons.push(phase === 'exhaustion' ? signs.join(' · ') : `da tenere d'occhio: ${signs.join(', ')}`);
+        reasons.push(phase === 'exhaustion' ? signs.join(' · ') : `worth watching: ${signs.join(', ')}`);
     }
 
     return { phase, ...b.phases[phase], days: recent.length, highDays, reason: reasons.join(' · ') };
@@ -210,25 +210,25 @@ function tipsFor(today, burnout) {
     const h = C.habits;
     const tips = [];
     if (d.longestStretch > h.continuous.ok) {
-        tips.push(`Hai passato ${d.longestStretch} min di fila allo schermo: prova blocchi da 25 min con 5 min di pausa, e una pausa lunga ogni 4 blocchi (Pomodoro).`);
+        tips.push(`You spent ${d.longestStretch} min in a row at the screen: try 25-minute blocks with a 5-minute break, and a long break every 4 blocks (Pomodoro).`);
     }
     if (d.lateMinutes > 0) {
-        tips.push(`${d.lateMinutes} min di schermo dopo le ${h.lateHour}:00: la sera spegni i dispositivi prima di dormire e tieni il telefono fuori dalla camera.`);
+        tips.push(`${d.lateMinutes} min of screen time after ${h.lateHour}:00: in the evening, switch devices off before sleep and keep your phone out of the bedroom.`);
     }
     if (d.screenHours > h.screenTime.okHours) {
-        tips.push(`${d.screenHours.toFixed(1)} h davanti allo schermo: fissa un orario per staccare e periodi di disconnessione completa.`);
+        tips.push(`${d.screenHours.toFixed(1)} h in front of the screen: set a time to switch off and periods of full disconnection.`);
     }
     if (isNum(today.components.physiology) && today.components.physiology >= 0.4) {
-        tips.push('Il corpo mostra segni di attivazione: fai qualche minuto di respirazione lenta e profonda (circa 6 respiri al minuto).');
+        tips.push('Your body shows signs of activation: take a few minutes of slow, deep breathing (about 6 breaths a minute).');
     }
     if (isNum(d.negativeShare) && d.negativeShare >= 0.3) {
-        tips.push('Molti minuti di tensione: silenzia le notifiche non essenziali e raggruppa messaggi ed email in orari fissi.');
+        tips.push('Many tense minutes: mute non-essential notifications and handle messages and email at set times.');
     }
     if (isNum(d.fatigueShare) && d.fatigueShare >= C.burnout.fatigueShare) {
-        tips.push('Segni di stanchezza: fai pause lontano dallo schermo, meglio se in movimento.');
+        tips.push('Signs of tiredness: take breaks away from the screen, ideally moving around.');
     }
     if (burnout?.phase === 'resistance' || burnout?.phase === 'exhaustion') {
-        tips.push('Lo stress si ripete da più giorni. Se la stanchezza resta anche nei giorni liberi, parlane con un professionista.');
+        tips.push('Stress has been coming back for several days. If the tiredness stays even on days off, talk to a professional.');
     }
     return tips;
 }
@@ -271,8 +271,10 @@ function buildReport(minutes, today, historyDays = 30) {
 // --- Plan (period) report ------------------------------------------------
 
 // 'YYYY-MM-DD' → 'DD/MM'
+// 'YYYY-MM-DD' → 'Dec 19'.
 function shortDay(day) {
-    return day.slice(5).split('-').reverse().join('/');
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 // Mean strain (0–100) of a set of minutes, or null.
@@ -315,8 +317,8 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
         if (filled.length >= 2) {
             const worst = filled.reduce((a, b) => (b.value > a.value ? b : a));
             const best = filled.reduce((a, b) => (b.value < a.value ? b : a));
-            highlights.push(`Momento più teso: ${worst.label} (carico ${worst.value}/100)`);
-            highlights.push(`Momento più calmo: ${best.label} (carico ${best.value}/100)`);
+            highlights.push(`Tensest moment: ${worst.label} (load ${worst.value}/100)`);
+            highlights.push(`Calmest moment: ${best.label} (load ${best.value}/100)`);
         }
         // Fatigue: first vs last quarter of the monitored minutes.
         if (plan.kind !== 'hour' && inPlan.length >= 40) {
@@ -328,13 +330,13 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
             if (isNum(first) && isNum(last)) {
                 const delta = last - first;
                 highlights.push(delta >= 10
-                    ? `Affaticamento: il carico è salito da ${first} a ${last} tra inizio e fine.`
+                    ? `Fatigue: the load rose from ${first} to ${last} between start and end.`
                     : delta <= -10
-                        ? `Il carico è sceso da ${first} a ${last}: la tensione si è ridotta strada facendo.`
-                        : `Carico stabile tra inizio (${first}) e fine (${last}).`);
+                        ? `The load fell from ${first} to ${last}: the tension eased along the way.`
+                        : `Steady load between start (${first}) and end (${last}).`);
             }
             if (isNum(fatigueFirst) && isNum(fatigueLast) && fatigueLast - fatigueFirst >= 0.15) {
-                highlights.push('Segni di stanchezza in aumento verso la fine.');
+                highlights.push('Signs of tiredness rising towards the end.');
             }
         }
     } else {
@@ -357,8 +359,8 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
         if (scored.length >= 2) {
             const worst = scored.reduce((a, b) => (b.score > a.score ? b : a));
             const best = scored.reduce((a, b) => (b.score < a.score ? b : a));
-            highlights.push(`Giorno più stressante: ${shortDay(worst.day)} (${worst.score})`);
-            highlights.push(`Giorno migliore: ${shortDay(best.day)} (${best.score})`);
+            highlights.push(`Most stressful day: ${shortDay(worst.day)} (${worst.score})`);
+            highlights.push(`Best day: ${shortDay(best.day)} (${best.score})`);
         }
         burnout = burnoutRisk([...scored].reverse(), base);
     }
@@ -370,7 +372,7 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
         // Session plans chart the physical load per bucket; day-based plans
         // the daily score.
         timelineKind: cfg.mode === 'session' ? 'load' : 'score',
-        timelineUnit: cfg.bucketMin === 'day' ? 'giorno' : `${cfg.bucketMin} min`,
+        timelineUnit: cfg.bucketMin === 'day' ? 'day' : `${cfg.bucketMin} min`,
         days,
         burnout,
         highlights,

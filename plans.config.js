@@ -1,9 +1,12 @@
 // plans.config.js
 //
-// Measurement plans offered on the start screen. Used by the renderer (cards,
-// countdown) and by wellbeing.js (how to build the final report).
+// Measurement plans offered as cards on the home page. Used by the renderer
+// (cards, countdown) and by wellbeing.js (how to build the final report).
 //
+//   title        card title; label is its subtitle
+//   icon         symbol of the icon set in index.html
 //   durationMs   null = no end (continuous)
+//   hidden       not offered on the home page
 //   bucketMin    timeline resolution in the report (minutes); 'day' = per day
 //   mode         'session' → one score over the whole period
 //                'days'    → a score per day, averaged, plus burnout risk
@@ -14,69 +17,77 @@ const HOUR = 3_600_000;
 
 const PLANS = {
     hour: {
-        label: '1 ora',
-        title: 'Check-up rapido',
+        icon: 'i-fast',
+        label: '1 hour',
+        title: 'Fast Check-up',
         durationMs: HOUR,
         bucketMin: 10,
         mode: 'session',
-        description: 'Una fotografia di come stai adesso.',
+        description: 'A snapshot of how you are right now.',
         results: [
-            'Punteggio di stress della sessione',
-            'Minuti sotto stress',
-            'Andamento ogni 10 minuti',
-            'Momento più teso e più calmo',
+            'Stress score for the session',
+            'Minutes under stress',
+            'Trend every 10 minutes',
+            'Tensest and calmest moment',
         ],
     },
     halfDay: {
-        label: '4 ore',
-        title: 'Mezza giornata',
+        icon: 'i-focus',
+        label: '4 hours',
+        title: 'Focus Block',
         durationMs: 4 * HOUR,
         bucketMin: 30,
         mode: 'session',
-        description: 'Un blocco di lavoro: pause e affaticamento.',
+        description: 'A block of work: breaks and fatigue.',
         results: [
-            'Punteggio di stress e andamento ogni 30 minuti',
-            'Pause fatte e tratto più lungo senza pause',
-            'Affaticamento: inizio contro fine sessione',
+            'Stress score and trend every 30 minutes',
+            'Breaks taken and longest stretch without one',
+            'Fatigue: start of the session against the end',
         ],
     },
     day: {
-        label: '1 giorno',
-        title: 'Giornata',
+        icon: 'i-day',
+        label: '1 day',
+        title: 'Full Day',
         durationMs: 24 * HOUR,
         bucketMin: 60,
         mode: 'session',
-        description: 'Le tue abitudini digitali in una giornata.',
+        description: 'Your digital habits over a day.',
         results: [
-            'Punteggio della giornata e andamento ora per ora',
-            'Ore allo schermo e uso serale',
-            'Pause e affaticamento',
+            'Score for the day and hour-by-hour trend',
+            'Screen hours and evening use',
+            'Breaks and fatigue',
         ],
     },
     week: {
-        label: '1 settimana',
-        title: 'Settimana',
+        icon: 'i-week',
+        label: '1 week',
+        title: 'Full Week',
         durationMs: 7 * 24 * HOUR,
         bucketMin: 'day',
         mode: 'days',
-        description: 'Capire se lo stress si ripete.',
+        description: 'Find out whether stress keeps coming back.',
         results: [
-            'Punteggio di ogni giorno e media della settimana',
-            'Giorno migliore e peggiore',
-            'Rischio burnout (servono almeno 3 giorni)',
+            'Score for each day and weekly average',
+            'Best and worst day',
+            'Burnout risk (needs at least 3 days)',
         ],
     },
+    // No longer offered. Kept so that plans saved with it can still be
+    // resumed, ended and shown in the results.
     continuous: {
-        label: 'Continua',
-        title: 'Monitoraggio continuo',
+        icon: 'i-cross-pulse',
+        hidden: true,
+        label: 'Ongoing',
+        title: 'Continuous monitoring',
         durationMs: null,
         bucketMin: 'day',
         mode: 'days',
-        description: 'Sempre attivo, risultati quando vuoi.',
+        description: 'Always on, results whenever you want.',
         results: [
-            'Andamento giorno per giorno e media generale',
-            'Rischio burnout aggiornato',
-            'Risultati consultabili in qualsiasi momento',
+            'Day-by-day trend and overall average',
+            'Up-to-date burnout risk',
+            'Results available at any time',
         ],
     },
 };

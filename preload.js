@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('store', {
     activePlan:   () => call('db:activePlan'),
     endPlan:      (id) => call('db:endPlan', Number(id)),
     planReport:   (id) => call('db:planReport', id == null ? null : Number(id)),
+    planHistory:  (limit) => call('db:planHistory', Number(limit)),
 });
 
 // Window / tray badge control (see main.js registerShellIpc).
@@ -37,7 +38,7 @@ contextBridge.exposeInMainWorld('appShell', {
     showWindow:    () => ipcRenderer.send('shell:showWindow'),
     setMonitoring: (on) => ipcRenderer.send('shell:monitoring', !!on),
     setQuality:    (level) => ipcRenderer.send('shell:quality', String(level)),
-    // Tray menu "Ferma monitoraggio". The IPC event object isn't passed on.
+    // Tray menu "Stop monitoring". The IPC event object isn't passed on.
     onStopRequested: (cb) => {
         ipcRenderer.on('shell:stopRequested', () => cb());
     },

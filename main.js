@@ -72,9 +72,9 @@ let monitoring = false;
 let quality = null; // 'good' | 'warn' | 'bad' | null — camera signal quality
 
 const QUALITY_TEXT = {
-    good: 'segnale buono',
-    warn: 'segnale debole',
-    bad:  'la camera non rileva bene',
+    good: 'good signal',
+    warn: 'weak signal',
+    bad:  'the camera can\'t read you well',
 };
 
 // Tray badge in the top bar (waybar / AppIndicator / macOS menu bar).
@@ -107,21 +107,21 @@ function updateTray() {
     if (!tray) return;
     const icon = !monitoring ? 'tray-idle.png' : quality ? `tray-${quality}.png` : 'tray.png';
     const status = monitoring
-        ? `Monitoraggio attivo${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
-        : 'Monitoraggio in pausa';
+        ? `Monitoring on${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
+        : 'Monitoring paused';
     tray.setImage(trayIcon(icon));
     tray.setToolTip(`Heartbeat — ${status}`);
     tray.setContextMenu(Menu.buildFromTemplate([
         { label: monitoring ? `● ${status}` : status, enabled: false },
         { type: 'separator' },
-        { label: 'Mostra / nascondi finestra', click: toggleWindow },
+        { label: 'Show / hide window', click: toggleWindow },
         {
-            label: 'Ferma monitoraggio',
+            label: 'Stop monitoring',
             enabled: monitoring,
             click: () => mainWindow()?.webContents.send('shell:stopRequested'),
         },
         { type: 'separator' },
-        { label: 'Esci', click: () => app.quit() },
+        { label: 'Quit', click: () => app.quit() },
     ]));
 }
 
@@ -158,7 +158,7 @@ function createWindow() {
         width: 1100,
         height: 760,
         // --ui-bg in ui.config.css, until the page is drawn.
-        backgroundColor: nativeTheme.shouldUseDarkColors ? '#1b1722' : '#fbede4',
+        backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c1618' : '#edf2f3',
         webPreferences: {
             // Our preload bundles the SDK's bridge (window.__smartspectraBridge,
             // so the renderer's SmartSpectraSDK can talk to this main process)

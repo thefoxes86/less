@@ -36,15 +36,15 @@
 // ---------------------------------------------------------------------------
 const PARAMETERS = {
     pulseRate: {
-        label: 'Battito cardiaco',
+        label: 'Heart rate',
         unit: 'bpm',
         path: 'cardio.pulseRate[].value',
         metric: 15, // PULSE_RATE  (cardioMetrics)
         // `stable` is set by the SDK when confidence >= 40 (error <= ±3 bpm).
     },
     breathingRate: {
-        label: 'Frequenza respiratoria',
-        unit: 'atti/min',
+        label: 'Breathing rate',
+        unit: 'breaths/min',
         path: 'breathing.rate[].value',
         metric: 2, // BREATHING_RATE  (breathingMetrics)
     },
@@ -61,7 +61,7 @@ const PARAMETERS = {
         metric: 17,
     },
     stressIndex: {
-        label: 'Indice di stress di Baevsky',
+        label: 'Baevsky stress index',
         unit: '',
         path: 'cardio.hrv[].baevsky',
         metric: 17,
@@ -70,20 +70,20 @@ const PARAMETERS = {
         // reports it unitless and may differ from the textbook scale.
     },
     blinkRate: {
-        label: 'Ammiccamenti',
-        unit: 'al minuto',
+        label: 'Blinks',
+        unit: 'per minute',
         path: 'face.blinking[].detected',
         metric: 12, // BLINKING  (faceMetrics). Count rising edges per minute.
     },
     talking: {
-        label: 'Sta parlando',
-        unit: 'frazione 0–1',
+        label: 'Talking',
+        unit: 'fraction 0–1',
         path: 'face.talking[].detected',
         metric: 13, // TALKING  (faceMetrics). Share of samples with detected = true.
     },
     expression: {
-        label: 'Espressione del viso',
-        unit: 'confidenza 0–1',
+        label: 'Facial expression',
+        unit: 'confidence 0–1',
         path: 'face.expression[].scores[] { type, confidence }',
         metric: 14, // EXPRESSIONS  (faceMetrics)
     },
@@ -149,7 +149,7 @@ const SETTINGS = {
 const EMOTIONAL_STATES = {
     // --- Low arousal / positive ------------------------------------------------
     neutral: {
-        label: 'Neutro / calmo',
+        label: 'Neutral / calm',
         color: '#9aa4b2',
         pulseRate:     { min: 60, max: 80 },
         breathingRate: { min: 12, max: 16 },
@@ -160,7 +160,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL], minConfidence: 0.5 },
     },
     relaxed: {
-        label: 'Rilassato',
+        label: 'Relaxed',
         color: '#5cc8a8',
         pulseRate:     { min: 50, max: 70 },
         breathingRate: { min: 6, max: 12 },
@@ -171,7 +171,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL, EXPRESSION.HAPPY], minConfidence: 0.4 },
     },
     meditative: {
-        label: 'Meditativo / respiro profondo',
+        label: 'Meditative / deep breathing',
         color: '#4aa3df',
         pulseRate:     { min: 50, max: 65 },
         breathingRate: { min: 4, max: 8 },
@@ -183,7 +183,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL], minConfidence: 0.4 },
     },
     happy: {
-        label: 'Felice / gioioso',
+        label: 'Happy / joyful',
         color: '#f5c542',
         requires:      ['expression'],
         pulseRate:     { min: 70, max: 95 },
@@ -195,7 +195,7 @@ const EMOTIONAL_STATES = {
 
     // --- High arousal / positive ----------------------------------------------
     excited: {
-        label: 'Eccitato / euforico',
+        label: 'Excited / elated',
         color: '#ff8c42',
         pulseRate:     { min: 95, max: 130 },
         breathingRate: { min: 18, max: 28 },
@@ -205,7 +205,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.HAPPY, EXPRESSION.SURPRISE], minConfidence: 0.5 },
     },
     surprised: {
-        label: 'Sorpreso',
+        label: 'Surprised',
         color: '#c77dff',
         requires:      ['expression'],
         pulseRate:     { min: 75, max: 110 },
@@ -216,7 +216,7 @@ const EMOTIONAL_STATES = {
 
     // --- Focus / low energy ---------------------------------------------------
     focused: {
-        label: 'Concentrato',
+        label: 'Focused',
         color: '#3d7bd9',
         pulseRate:     { min: 65, max: 85 },
         breathingRate: { min: 12, max: 18 },
@@ -227,7 +227,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL], minConfidence: 0.5 },
     },
     bored: {
-        label: 'Annoiato',
+        label: 'Bored',
         color: '#8d8d8d',
         pulseRate:     { min: 55, max: 75 },
         breathingRate: { min: 10, max: 15 },
@@ -237,7 +237,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL], minConfidence: 0.6 },
     },
     tired: {
-        label: 'Stanco / assonnato',
+        label: 'Tired / sleepy',
         color: '#6c6f8a',
         pulseRate:     { min: 50, max: 68 },
         breathingRate: { min: 8, max: 14 },
@@ -249,7 +249,7 @@ const EMOTIONAL_STATES = {
 
     // --- Negative / low arousal -----------------------------------------------
     sad: {
-        label: 'Triste',
+        label: 'Sad',
         color: '#4f6d9a',
         requires:      ['expression'],
         pulseRate:     { min: 60, max: 80 },
@@ -260,7 +260,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.SAD], minConfidence: 0.5 },
     },
     disgusted: {
-        label: 'Disgustato',
+        label: 'Disgusted',
         color: '#7a9a3a',
         requires:      ['expression'],
         pulseRate:     { min: 60, max: 85 },  // disgust tends to slow the heart
@@ -268,7 +268,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.DISGUST], minConfidence: 0.5 },
     },
     contemptuous: {
-        label: 'Sprezzante',
+        label: 'Contemptuous',
         color: '#8a6a4f',
         requires:      ['expression'],
         pulseRate:     { min: 65, max: 85 },
@@ -278,7 +278,7 @@ const EMOTIONAL_STATES = {
 
     // --- Negative / high arousal ----------------------------------------------
     stressed: {
-        label: 'Stressato',
+        label: 'Stressed',
         color: '#e07a5f',
         pulseRate:     { min: 85, max: 110 },
         breathingRate: { min: 16, max: 24 },
@@ -288,7 +288,7 @@ const EMOTIONAL_STATES = {
         blinkRate:     { min: 20, max: 35 },
     },
     frustrated: {
-        label: 'Frustrato',
+        label: 'Frustrated',
         color: '#d1495b',
         requires:      ['expression'],
         pulseRate:     { min: 80, max: 105 },
@@ -298,7 +298,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.ANGRY, EXPRESSION.SAD, EXPRESSION.CONTEMPT], minConfidence: 0.3 },
     },
     angry: {
-        label: 'Arrabbiato',
+        label: 'Angry',
         color: '#c1121f',
         requires:      ['expression'],
         pulseRate:     { min: 90, max: 130 },
@@ -308,7 +308,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.ANGRY], minConfidence: 0.5 },
     },
     anxious: {
-        label: 'Ansioso',
+        label: 'Anxious',
         color: '#e09f3e',
         pulseRate:     { min: 85, max: 115 },
         breathingRate: { min: 18, max: 26 },
@@ -319,7 +319,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.FEAR, EXPRESSION.NEUTRAL], minConfidence: 0.4 },
     },
     afraid: {
-        label: 'Impaurito',
+        label: 'Scared',
         color: '#7b2cbf',
         requires:      ['expression'],
         pulseRate:     { min: 95, max: 140 },
@@ -330,7 +330,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.FEAR], minConfidence: 0.5 },
     },
     panic: {
-        label: 'Panico',
+        label: 'Panic',
         color: '#6a040f',
         pulseRate:     { min: 120, max: 180 },
         breathingRate: { min: 25, max: 40 },

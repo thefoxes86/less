@@ -131,6 +131,7 @@ function prepare() {
         activePlan: db.prepare('SELECT * FROM plans WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1'),
         planById:   db.prepare('SELECT * FROM plans WHERE id = ?'),
         lastPlan:   db.prepare('SELECT * FROM plans WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1'),
+        endedPlans: db.prepare('SELECT * FROM plans WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT ?'),
         allMinutes: db.prepare(`
             SELECT ts, day, seconds, pulse_rate, breathing_rate, hrv_rmssd, hrv_sdnn,
                    stress_index, blink_rate, talking, emotion
@@ -234,7 +235,7 @@ function plainRow(r) {
 function startPlan(kind) {
     open();
     const cfg = PLANS[kind];
-    if (!cfg) throw new Error(`Tipo di misurazione sconosciuto: ${kind}`);
+    if (!cfg) throw new Error(`Unknown measurement type: ${kind}`);
     const active = stmts.activePlan.get();
     if (active) stmts.endPlan.run(Date.now(), active.id);
     const now = Date.now();
@@ -266,6 +267,28 @@ function planReport(id) {
     return buildPlanReport(minutes, { ...plan });
 }
 
+// Finished plans, most recent first, each with its score (Results page).
+function planHistory(limit = 50) {
+    open();
+    const plans = stmts.endedPlans.all(Math.max(1, Math.min(500, Number(limit) || 50)));
+    if (!plans.length) return [];
+    const minutes = stmts.allMinutes.all().map((r) => ({ ...r }));
+    return plans.map((p) => {
+        const r = buildPlanReport(minutes, { ...p });
+        return {
+            id: p.id,
+            kind: p.kind,
+            title: r.plan.title,
+            label: r.plan.label,
+            from: r.plan.from,
+            to: r.plan.to,
+            minutes: r.summary.minutes,
+            score: r.summary.score,
+            level: r.summary.level,
+        };
+    });
+}
+
 function close() {
     if (db) db.close();
     db = null;
@@ -274,7 +297,7 @@ function close() {
 function registerIpc(ipcMain) {
     const handlers = {
         startSession, endSession, saveMinute, summary, report,
-        startPlan, activePlan, endPlan, planReport,
+        startPlan, activePlan, endPlan, planReport, planHistory,
     };
     for (const [name, fn] of Object.entries(handlers)) {
         ipcMain.handle(`db:${name}`, async (_event, ...args) => {
