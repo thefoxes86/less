@@ -71,6 +71,7 @@ let tray = null;
 let monitoring = false;
 let quality = null; // 'good' | 'warn' | 'bad' | null — camera signal quality
 let liveIcon = null; // PNG data URL drawn by the renderer (coach): heart in the tension color
+let away = false;    // recording auto-paused: no face in front of the camera
 let liveText = '';   // e.g. "Calm · 72 bpm · 14 /min"
 
 const QUALITY_TEXT = {
@@ -119,7 +120,9 @@ function setTrayImage() {
 
 function updateTray() {
     if (!tray) return;
-    const status = monitoring
+    const status = monitoring && away
+        ? 'Recording paused · you are away'
+        : monitoring
         ? `Monitoring on${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
         : 'Monitoring paused';
     setTrayImage();
@@ -159,10 +162,15 @@ function registerShellIpc() {
     ipcMain.on('shell:monitoring', (_event, on) => {
         monitoring = !!on;
         if (!monitoring) {
+            away = false;
             quality = null;
             liveIcon = null;
             liveText = '';
         }
+        updateTray();
+    });
+    ipcMain.on('shell:away', (_event, on) => {
+        away = !!on && monitoring;
         updateTray();
     });
     // Live heart (coach): only the image changes, many times a minute, so
