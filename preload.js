@@ -42,4 +42,14 @@ contextBridge.exposeInMainWorld('appShell', {
     onStopRequested: (cb) => {
         ipcRenderer.on('shell:stopRequested', () => cb());
     },
+    // Coach (coach.js): live heart in the top bar and reminders.
+    setTrayIcon:   (dataUrl) => ipcRenderer.send('shell:trayIcon', String(dataUrl)),
+    setTrayStatus: (text) => ipcRenderer.send('shell:trayStatus', String(text)),
+    nudge:         (kind, title, body) => ipcRenderer.send('shell:nudge', {
+        kind: String(kind), title: String(title), body: String(body),
+    }),
+    // A reminder to open: right away, or after a click on its notification.
+    onNudgeOpen: (cb) => {
+        ipcRenderer.on('shell:nudgeOpen', (_event, kind) => cb(String(kind)));
+    },
 });

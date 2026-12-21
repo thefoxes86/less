@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy"
           content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob:;">
-    <title>SmartSpectra Quickstart</title>
+    <title>LESS</title>
     <script src="./theme.js"></script>
     <link rel="stylesheet" href="./ui.config.css">
     <link rel="stylesheet" href="./styles.css">
@@ -311,6 +311,25 @@
                     </div>
                 </div>
 
+                <!-- Live coach (coach-ui.js): tension level, time on screen, reminders -->
+                <div class="card coach-card" id="coach-card">
+                    <div class="card-head">
+                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Right now</div>
+                        <span class="coach-level" id="coach-level" aria-live="polite">Not measuring</span>
+                    </div>
+                    <div class="coach-meter" title="Tension compared with your resting values"><div id="coach-meter-fill"></div></div>
+                    <div class="mini-stats">
+                        <div class="mini-stat"><span class="mini-value" id="coach-screen">—</span><span class="mini-label">On screen, no break</span></div>
+                        <div class="mini-stat"><span class="mini-value" id="coach-breath">—</span><span class="mini-label">Breaths /min</span></div>
+                        <div class="mini-stat"><span class="mini-value" id="coach-blink">—</span><span class="mini-label">Blinks /min</span></div>
+                    </div>
+                    <div class="wb-muted" id="coach-message" aria-live="polite">Start a measurement to get reminders.</div>
+                    <div class="coach-actions">
+                        <button id="coach-breathe" type="button" class="btn-small">Breathe for a minute</button>
+                        <button id="coach-eyes" type="button" class="btn-small">Rest your eyes</button>
+                    </div>
+                </div>
+
                 <div class="card live-card">
                     <div class="card-head">
                         <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Live trend</div>
@@ -433,6 +452,30 @@
                 </div>
 
                 <div class="card">
+                    <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Reminders</div>
+                    <label class="toggle">
+                        <input type="checkbox" id="coach-pref-breathing" checked>
+                        <span>Breathing break <em>(heart, breathing)</em></span>
+                    </label>
+                    <p class="toggle-help">When your breathing and heart stay faster than your resting values for a few minutes, LESS suggests one minute of slow breathing, paced on your own breathing.</p>
+                    <label class="toggle">
+                        <input type="checkbox" id="coach-pref-eyes" checked>
+                        <span>Rest your eyes <em>(face: blinking)</em></span>
+                    </label>
+                    <p class="toggle-help">When you blink less than usual for a while, LESS reminds you of the 20-20-20 rule: look 6 metres away for 20 seconds.</p>
+                    <label class="toggle">
+                        <input type="checkbox" id="coach-pref-breaks" checked>
+                        <span>Real breaks <em>(face in front of the camera)</em></span>
+                    </label>
+                    <p class="toggle-help">After a long stretch in front of the screen, LESS suggests stepping away. Being away for a few minutes counts as a break.</p>
+                    <label class="toggle">
+                        <input type="checkbox" id="coach-pref-pulse" checked>
+                        <span>Beating heart in the top bar</span>
+                    </label>
+                    <p class="toggle-help">The heart takes the color of how tense you are right now and beats at your heart rate. Turn it off if your panel flickers.</p>
+                </div>
+
+                <div class="card">
                     <div class="card-head">
                         <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Try the camera</div>
                         <button id="cam-test" type="button" class="btn-small" aria-pressed="false">Turn on</button>
@@ -471,6 +514,23 @@
             <div class="overlay-actions">
                 <button id="hide-keep" type="button">Keep open</button>
                 <button id="hide-now" type="button" class="btn-primary">Close now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coach reminder and its exercise (coach-ui.js) -->
+    <div id="coach-overlay" class="overlay overlay-center" hidden>
+        <div class="overlay-card notice-card" role="dialog" aria-modal="true" aria-labelledby="coach-title" aria-describedby="coach-text">
+            <div id="coach-visual" class="coach-visual" hidden>
+                <div id="coach-circle" class="coach-circle"></div>
+                <span id="coach-cue" class="coach-cue" aria-live="polite"></span>
+            </div>
+            <h2 id="coach-title"></h2>
+            <p id="coach-text" class="overlay-sub"></p>
+            <p id="coach-live" class="coach-live"></p>
+            <div class="overlay-actions">
+                <button id="coach-later" type="button">Not now</button>
+                <button id="coach-go" type="button" class="btn-primary">Start</button>
             </div>
         </div>
     </div>

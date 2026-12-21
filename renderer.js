@@ -3,7 +3,8 @@
 //
 // SPDX-License-Identifier: LicenseRef-Proprietary
 //
-// Renderer entry point for the SmartSpectra Electron quickstart. Bundled
+// Renderer entry point for LESS (built on the SmartSpectra Electron
+// quickstart). Bundled
 // into dist/renderer.bundle.js by esbuild (see package.json#scripts.build).
 //
 // Two high-level toggles (Cardio, Face, both on by default) layered on top
@@ -36,6 +37,9 @@ const { EMOTIONAL_STATES } = require('./emotions.config.js');
 const { PLANS } = require('./plans.config.js');
 const STRESS_CONFIG = require('./stress.config.js');
 const { lineChart, columnChart, hideTip } = require('./charts.js');
+// Live coach: reminders and the live heart in the top bar (coach-ui.js).
+const { createCoachUI } = require('./coach-ui.js');
+const coachUI = createCoachUI({ ValidationCode });
 
 // === Replace with your real API key from https://physiology.presagetech.com/ ===
 // For a production app, fetch the key from OS secure storage (Keychain on
@@ -266,6 +270,7 @@ function sendQuality(level) {
     if (level === qualityLastSent) return;
     qualityLastSent = level;
     window.appShell.setQuality(level);
+    coachUI.setQuality(level);
     // Same level on the camera, as a chip with dot and words.
     const chip = $('quality');
     chip.hidden = false;
@@ -371,6 +376,7 @@ async function flushMinute() {
 
 // Saves the partial minute in progress (if long enough) and closes the session.
 async function stopRecording() {
+    coachUI.stop();
     stopQualityTracking();
     window.appShell.setMonitoring(false);
     if (sessionId === null) return;
@@ -461,6 +467,7 @@ async function refreshHistory() {
         ? `Calibration: learning your resting values (${r.baseline.minutes} min recorded on previous days). Until then, average values are used. `
         : '') + 'A wellbeing indicator, not a medical assessment.';
 
+    coachUI.setBaseline(r.baseline);
     renderToday(r);
     renderCalibration(r);
     refreshEmotions();
@@ -636,6 +643,7 @@ function buildSdk() {
             // Monitoring stopped: grey badge, and bring the window back so
             // the error is visible.
             cancelHideNotice();
+            coachUI.stop();
             stopQualityTracking();
             window.appShell.setMonitoring(false);
             window.appShell.showWindow();
@@ -652,6 +660,7 @@ function buildSdk() {
 
     sdk.on('validationStatus', (code, timestampUs, hint) => {
         reportValidation(code);
+        coachUI.validation(code);
         const name = VALIDATION_NAMES[code] || `Code(${code})`;
         console.log(`[sample] validationStatus ${name} (${code}) ts=${timestampUs} hint=${hint || '-'}`);
         els.validation.textContent = `${name}${hint ? ' — ' + hint : ''}`;
@@ -671,6 +680,7 @@ function buildSdk() {
             handleMetrics(decoded);
             updateEmotion(decoded);
             recordMetrics(decoded);
+            coachUI.metrics(decoded);
         } catch (e) {
             console.error(`[sample] failed to decode Metrics #${metricsCount} (${buf.byteLength}B ts=${timestampUs}):`, e);
         }
@@ -831,6 +841,7 @@ async function startMeasurement() {
         await startRecording();
         window.appShell.setMonitoring(true);
         startQualityTracking();
+        coachUI.start();
         // Monitoring runs in the background: warn, then shrink to the top-bar badge.
         showHideNotice();
     } catch (err) {

@@ -11,6 +11,7 @@
 
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 const { DatabaseSync } = require('node:sqlite');
@@ -18,13 +19,39 @@ const { buildReport, buildPlanReport } = require('./wellbeing.js');
 const { PLANS } = require('./plans.config.js');
 
 const SCHEMA_VERSION = 3;
+const DB_FILE = 'heartbeat.db';
 
 let db = null;
 let stmts = null;
 
+// Folders the app used before it was renamed LESS (dev run, packaged build).
+// The history found there is copied over once, so the rename loses nothing.
+const OLD_APP_DIRS = ['smartspectra-electron-quickstart', 'SmartSpectra Quickstart'];
+
+function adoptOldHistory(file) {
+    if (fs.existsSync(file)) return;
+    for (const dir of OLD_APP_DIRS) {
+        const old = path.join(app.getPath('appData'), dir, DB_FILE);
+        if (!fs.existsSync(old)) continue;
+        try {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            // The -wal file may hold the latest minutes: copy it with the db.
+            for (const suffix of ['', '-wal', '-shm']) {
+                if (fs.existsSync(old + suffix)) fs.copyFileSync(old + suffix, file + suffix);
+            }
+            console.log(`[db] history copied from ${old}`);
+        } catch (err) {
+            console.error('[db] could not copy the old history:', err);
+        }
+        return;
+    }
+}
+
 function open() {
     if (db) return db;
-    db = new DatabaseSync(path.join(app.getPath('userData'), 'heartbeat.db'));
+    const file = path.join(app.getPath('userData'), DB_FILE);
+    adoptOldHistory(file);
+    db = new DatabaseSync(file);
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     migrate();
     prepare();
