@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LicenseRef-Proprietary
 //
-// Main-process entry point for the SmartSpectra Electron quickstart.
+// Main-process entry point for LESS (built on the SmartSpectra Electron quickstart).
 //
 // Responsibilities:
 //   1. Spawn a BrowserWindow that hosts the renderer-side SDK.
@@ -15,7 +15,7 @@
 'use strict';
 
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, nativeTheme, session } = require('electron');
 
 // Load SPECTRA_API_KEY (and any other vars) from .env into process.env.
 // Uses Node's built-in loader, so no dotenv dependency is needed. A missing
@@ -70,6 +70,8 @@ const DIAGNOSTICS = process.env.SMARTSPECTRA_DIAGNOSTICS === '1';
 let tray = null;
 let monitoring = false;
 let quality = null; // 'good' | 'warn' | 'bad' | null — camera signal quality
+let liveIcon = null; // PNG data URL drawn by the renderer (coach): heart in the tension color
+let liveText = '';   // e.g. "Calm · 72 bpm · 14 /min"
 
 const QUALITY_TEXT = {
     good: 'good signal',
@@ -82,7 +84,9 @@ const QUALITY_TEXT = {
 // background; red heart = monitoring, grey = idle. While monitoring, a small
 // dot on the heart shows the camera signal quality: green = good,
 // orange = weak, red = the camera isn't picking up the data. Click toggles
-// the window.
+// the window. While monitoring, the renderer redraws the heart in the color
+// of the live tension level and beats it at your heart rate (coach.js); the
+// PNGs in assets/ are the fallback.
 const trayIcon = (name) => nativeImage.createFromPath(path.join(__dirname, 'assets', name));
 
 function mainWindow() {
@@ -103,16 +107,26 @@ function toggleWindow() {
     else showWindow();
 }
 
+function setTrayImage() {
+    if (!tray) return;
+    if (monitoring && liveIcon) {
+        const img = nativeImage.createFromDataURL(liveIcon);
+        if (!img.isEmpty()) { tray.setImage(img); return; }
+    }
+    const icon = !monitoring ? 'tray-idle.png' : quality ? `tray-${quality}.png` : 'tray.png';
+    tray.setImage(trayIcon(icon));
+}
+
 function updateTray() {
     if (!tray) return;
-    const icon = !monitoring ? 'tray-idle.png' : quality ? `tray-${quality}.png` : 'tray.png';
     const status = monitoring
         ? `Monitoring on${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
         : 'Monitoring paused';
-    tray.setImage(trayIcon(icon));
-    tray.setToolTip(`Heartbeat — ${status}`);
+    setTrayImage();
+    tray.setToolTip(`LESS — ${status}${monitoring && liveText ? '\n' + liveText : ''}`);
     tray.setContextMenu(Menu.buildFromTemplate([
         { label: monitoring ? `● ${status}` : status, enabled: false },
+        ...(monitoring && liveText ? [{ label: liveText, enabled: false }] : []),
         { type: 'separator' },
         { label: 'Show / hide window', click: toggleWindow },
         {
@@ -132,6 +146,8 @@ function createTray() {
     updateTray();
 }
 
+const notifications = new Set();
+
 function registerShellIpc() {
     // Renderer → main: hide into the badge (only if the badge exists, so the
     // window can always be brought back).
@@ -142,8 +158,48 @@ function registerShellIpc() {
     ipcMain.on('shell:showWindow', () => showWindow());
     ipcMain.on('shell:monitoring', (_event, on) => {
         monitoring = !!on;
-        if (!monitoring) quality = null;
+        if (!monitoring) {
+            quality = null;
+            liveIcon = null;
+            liveText = '';
+        }
         updateTray();
+    });
+    // Live heart (coach): only the image changes, many times a minute, so
+    // don't rebuild the menu for it.
+    ipcMain.on('shell:trayIcon', (_event, dataUrl) => {
+        if (!monitoring) return;
+        if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length > 200_000) return;
+        liveIcon = dataUrl;
+        setTrayImage();
+    });
+    ipcMain.on('shell:trayStatus', (_event, text) => {
+        const next = String(text || '').slice(0, 120);
+        if (next === liveText) return;
+        liveText = next;
+        updateTray();
+    });
+    // Coach reminder. With the window in front, the renderer shows it right
+    // away; otherwise a system notification, and a click opens it.
+    ipcMain.on('shell:nudge', (event, nudge) => {
+        const win = BrowserWindow.fromWebContents(event.sender);
+        if (!win || !nudge || typeof nudge.kind !== 'string') return;
+        const open = () => {
+            showWindow();
+            win.webContents.send('shell:nudgeOpen', nudge.kind);
+        };
+        if (win.isVisible() && win.isFocused()) return open();
+        if (!Notification.isSupported()) return open();
+        const n = new Notification({
+            title: String(nudge.title || 'LESS').slice(0, 80),
+            body: String(nudge.body || '').slice(0, 240),
+            icon: path.join(__dirname, 'assets', 'tray.png'),
+        });
+        // Keep a reference until it's gone, or the click handler may be collected.
+        notifications.add(n);
+        n.on('click', () => { notifications.delete(n); open(); });
+        n.on('close', () => notifications.delete(n));
+        n.show();
     });
     ipcMain.on('shell:quality', (_event, level) => {
         const next = ['good', 'warn', 'bad'].includes(level) ? level : null;

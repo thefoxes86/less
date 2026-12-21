@@ -1,8 +1,9 @@
 {
-  "name": "smartspectra-electron-quickstart",
+  "name": "less",
+  "productName": "LESS",
   "version": "0.0.0",
   "private": true,
-  "description": "Cross-platform Electron quickstart for @smartspectra/node-sdk.",
+  "description": "LESS: digital-stress awareness with small daily tips, powered by the SmartSpectra SDK.",
   "main": "main.js",
   "scripts": {
     "build": "npm run build:renderer && npm run build:preload",
@@ -35,8 +36,8 @@
     "minimatch@^9.0.0 || ^10.0.0": "11.0.1"
   },
   "build": {
-    "appId": "com.presagetech.smartspectra-electron-quickstart",
-    "productName": "SmartSpectra Quickstart",
+    "appId": "com.less.desktop",
+    "productName": "LESS",
     "files": [
       "main.js",
       "db.js",
@@ -58,12 +59,12 @@
       "!node_modules/@smartspectra/node-sdk/prebuilds/**"
     ],
     "mac": {
-      "category": "public.app-category.developer-tools",
+      "category": "public.app-category.lifestyle",
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSCameraUsageDescription": "SmartSpectra needs camera access for video-based vitals measurement."
+        "NSCameraUsageDescription": "LESS uses the camera, only while you measure, to read breathing and heart rate for wellbeing tips."
       },
       "extraResources": [
         {
