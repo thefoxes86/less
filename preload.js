@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('appShell', {
     showWindow:    () => ipcRenderer.send('shell:showWindow'),
     setMonitoring: (on) => ipcRenderer.send('shell:monitoring', !!on),
     setQuality:    (level) => ipcRenderer.send('shell:quality', String(level)),
+    // Recording auto-paused because no one is in front of the camera.
+    setAway:       (on) => ipcRenderer.send('shell:away', !!on),
     // Tray menu "Stop monitoring". The IPC event object isn't passed on.
     onStopRequested: (cb) => {
         ipcRenderer.on('shell:stopRequested', () => cb());

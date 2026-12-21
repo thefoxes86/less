@@ -171,10 +171,14 @@
                 </div>
                 <button id="btn-new-session" type="button" class="btn-primary btn-new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New session</button>
             </div>
+            <div class="topbar-end">
+                <!-- Only while recording: the window shrinks to the heart in the top bar -->
+                <button id="btn-tray" type="button" class="btn-tray" title="The window closes; recording continues in the background" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>Reduce to icon</button>
             <button id="theme-switch" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="Dark theme" title="Light / dark theme">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
             </button>
+            </div>
         </div>
 
         <div id="error-banner" class="error-banner" hidden>
@@ -185,6 +189,25 @@
         <main>
             <!-- Home: choose a plan, open session, latest results -->
             <section class="view" data-view="home">
+                <!-- Open session first: resume it before starting anything new -->
+                <div class="card resume-card" id="resume-card" hidden>
+                    <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Current session</div>
+                    <div id="open-body" class="open-session">
+                        <div class="open-head">
+                            <strong id="open-title"></strong>
+                            <span id="open-state" class="status"></span>
+                        </div>
+                        <div class="progress"><div id="open-progress"></div></div>
+                        <div class="open-times">
+                            <span id="open-done"></span>
+                            <span id="open-left"></span>
+                        </div>
+                        <div class="plan-bar-actions">
+                            <button id="open-go" type="button" class="btn-primary btn-small">Open</button>
+                            <button id="open-end" type="button" class="btn-small">End and see results</button>
+                        </div>
+                    </div>
+                </div>
                 <h2 class="view-title"><svg class="art art-title" aria-hidden="true"><use href="#i-heart-cross"/></svg>Choose your plan</h2>
                 <p class="view-lead">Choose how long to measure: the camera works in the background while you do other things.</p>
                 <div id="plan-cards" class="plan-cards"></div>
@@ -217,26 +240,7 @@
                         <p id="tip-text" class="tip-text"></p>
                     </div>
                 </div>
-                <div class="home-grid">
-                    <div class="card">
-                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Current session</div>
-                        <div id="open-empty" class="wb-muted">No open session: choose a plan above.</div>
-                        <div id="open-body" class="open-session" hidden>
-                            <div class="open-head">
-                                <strong id="open-title"></strong>
-                                <span id="open-state" class="status"></span>
-                            </div>
-                            <div class="progress"><div id="open-progress"></div></div>
-                            <div class="open-times">
-                                <span id="open-done"></span>
-                                <span id="open-left"></span>
-                            </div>
-                            <div class="plan-bar-actions">
-                                <button id="open-go" type="button" class="btn-primary btn-small">Open</button>
-                                <button id="open-end" type="button" class="btn-small">End and see results</button>
-                            </div>
-                        </div>
-                    </div>
+                <div class="home-grid home-grid-single">
                     <div class="card">
                         <div class="card-head">
                             <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-cross-pulse"/></svg>Latest results</div>
@@ -249,6 +253,7 @@
 
             <!-- Live measurement of the active plan -->
             <section class="view view-measure" data-view="measure" hidden>
+                <div class="measure-main">
                 <div class="hero-card">
                     <div class="preview">
                         <video id="preview" autoplay playsinline muted></video>
@@ -311,6 +316,49 @@
                     </div>
                 </div>
 
+                <!-- Suggestions (coach-ui.js): each tile only while the state calls for it -->
+                <div class="card suggest-card" id="suggest-card" hidden>
+                    <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Suggestions</div>
+                    <div class="suggest-grid">
+                        <button type="button" class="suggest-tile" hidden data-suggest="breathing">
+                            <span class="suggest-icon tone-accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></svg></span>
+                            <span class="suggest-name">Breathe</span>
+                            <span class="suggest-sub">1 min paced breathing</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="eyes">
+                            <span class="suggest-icon tone-accent-2"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></span>
+                            <span class="suggest-name">Rest your eyes</span>
+                            <span class="suggest-sub">20 s, look far away</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="stretch">
+                            <span class="suggest-icon tone-ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v6M5 10l7 3 7-3M9 21l3-8 3 8"/></svg></span>
+                            <span class="suggest-name">Neck & shoulders</span>
+                            <span class="suggest-sub">1 min stretch</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="wrists">
+                            <span class="suggest-icon tone-yellow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.5-1.7L8 15"/></svg></span>
+                            <span class="suggest-name">Hands & wrists</span>
+                            <span class="suggest-sub">40 s, after typing</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="posture">
+                            <span class="suggest-icon tone-accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7h8M9 21h6"/><circle cx="12" cy="3" r="0.5"/></svg></span>
+                            <span class="suggest-name">Posture check</span>
+                            <span class="suggest-sub">30 s, sit well</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="water">
+                            <span class="suggest-icon tone-accent-2"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/></svg></span>
+                            <span class="suggest-name">Drink water</span>
+                            <span class="suggest-sub">A glass now</span>
+                        </button>
+                        <button type="button" class="suggest-tile" hidden data-suggest="break">
+                            <span class="suggest-icon tone-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3M14 3v3"/></svg></span>
+                            <span class="suggest-name">Take a break</span>
+                            <span class="suggest-sub">Stand up, step away</span>
+                        </button>
+                    </div>
+                </div>
+                </div>
+
                 <!-- Live coach (coach-ui.js): tension level, time on screen, reminders -->
                 <div class="card coach-card" id="coach-card">
                     <div class="card-head">
@@ -324,10 +372,6 @@
                         <div class="mini-stat"><span class="mini-value" id="coach-blink">—</span><span class="mini-label">Blinks /min</span></div>
                     </div>
                     <div class="wb-muted" id="coach-message" aria-live="polite">Start a measurement to get reminders.</div>
-                    <div class="coach-actions">
-                        <button id="coach-breathe" type="button" class="btn-small">Breathe for a minute</button>
-                        <button id="coach-eyes" type="button" class="btn-small">Rest your eyes</button>
-                    </div>
                 </div>
 
                 <div class="card live-card">
@@ -349,9 +393,7 @@
 
                 <div class="card plan-info">
                     <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-cross"/></svg>Plan</div>
-                    <div id="plan-desc"></div>
-                    <ul id="plan-includes" class="check-list"></ul>
-                    <div class="wb-muted">The camera measures in the background while you work: the app shrinks to the heart in the top bar.</div>
+                    <div id="plan-desc" class="wb-muted"></div>
                     <!-- Only while a plan is active -->
                     <div id="plan-bar" class="plan-bar" hidden>
                         <span id="plan-bar-text"></span>
@@ -502,20 +544,6 @@
                 </div>
             </section>
         </main>
-    </div>
-
-    <!-- After a session starts: the window shrinks to the tray badge -->
-    <div id="hide-notice" class="overlay overlay-center" hidden>
-        <div class="overlay-card notice-card" role="alertdialog" aria-modal="true" aria-labelledby="hide-title" aria-describedby="hide-text">
-            <span class="notice-heart"><svg class="art heart" aria-hidden="true"><use href="#i-heart-pulse"/></svg></span>
-            <h2 id="hide-title">Recording started</h2>
-            <p id="hide-text" class="overlay-sub">In <strong id="hide-count">10 seconds</strong> the window closes. Recording continues: the heart in the top bar tells you it is on.</p>
-            <div class="progress"><div id="hide-bar"></div></div>
-            <div class="overlay-actions">
-                <button id="hide-keep" type="button">Keep open</button>
-                <button id="hide-now" type="button" class="btn-primary">Close now</button>
-            </div>
-        </div>
     </div>
 
     <!-- Coach reminder and its exercise (coach-ui.js) -->

@@ -88,7 +88,23 @@ module.exports = {
         minAwaySeconds: 20,
     },
 
-    // --- 4. Heart in the top bar -------------------------------------------------
+    // --- 4. Suggestions under the camera -------------------------------------------
+    // Each tile shows up only while its condition holds; after you do it (or
+    // press "Not now") it stays hidden for `snoozeMinutes`.
+    suggestions: {
+        snoozeMinutes: 20,
+        // Signal-based: breathing uses breathing.enter, eyes uses eyes.lowBlinkRate.
+        stretchMinutes: 45,       // on screen without a break
+        wristsMinutes: 60,
+        waterMinutes: 60,         // since the start or the last glass
+        // Posture: share of the last `postureWindowSeconds` with the face too
+        // close, too low, off-centre or turned away.
+        postureWindowSeconds: 120,
+        postureShare: 0.5,
+        // Break: same threshold as the break reminder (breaks.continuousMinutes).
+    },
+
+    // --- 5. Heart in the top bar -------------------------------------------------
     tray: {
         // Beat the heart at your heart rate. Each beat redraws the tray icon
         // twice: turn it off if your panel flickers.

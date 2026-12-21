@@ -38,6 +38,62 @@ const COPY = {
         go: 'Take a break',
         later: `In ${CONFIG.breaks.repeatMinutes} min`,
     },
+    stretch: {
+        title: 'Neck and shoulders',
+        body: 'Four slow moves, 15 seconds each, to loosen the tension that builds up at the desk. Move gently, never to the point of pain.',
+        go: 'Start',
+        later: 'Not now',
+    },
+    wrists: {
+        title: 'Hands and wrists',
+        body: 'Four short moves, 10 seconds each, for hands that have been typing and holding the mouse.',
+        go: 'Start',
+        later: 'Not now',
+    },
+    posture: {
+        title: 'Posture check',
+        body: 'Thirty seconds to go through how you are sitting, one step at a time.',
+        go: 'Start',
+        later: 'Not now',
+    },
+    water: {
+        title: 'Drink some water',
+        body: 'Even mild dehydration makes it harder to concentrate and can bring on a headache. Have a glass of water now.',
+        go: 'Done',
+        later: 'Not now',
+    },
+};
+
+// Guided routines: one step at a time, with a countdown in the circle.
+const ROUTINES = {
+    stretch: {
+        done: 'Shoulders down, jaw loose: notice the difference.',
+        steps: [
+            { cue: 'Shoulder rolls', text: 'Roll your shoulders backwards, slowly, in wide circles.', seconds: 15 },
+            { cue: 'Right', text: 'Tilt your head towards your right shoulder. Keep the left shoulder down.', seconds: 15 },
+            { cue: 'Left', text: 'Now towards the left shoulder. Breathe out as you go.', seconds: 15 },
+            { cue: 'Chin in', text: 'Pull your chin straight back, as if making a double chin. Hold.', seconds: 15 },
+        ],
+    },
+    wrists: {
+        done: 'Hands ready. Repeat it every hour or so of typing.',
+        steps: [
+            { cue: 'Fists', text: 'Make a fist, then spread your fingers wide. Repeat slowly.', seconds: 10 },
+            { cue: 'Circles', text: 'Turn your wrists in slow circles, both directions.', seconds: 10 },
+            { cue: 'Pull back', text: 'Arm straight, palm out: gently pull the fingers back with the other hand. Switch halfway.', seconds: 10 },
+            { cue: 'Shake', text: 'Let your arms hang and shake your hands loose.', seconds: 10 },
+        ],
+    },
+    posture: {
+        done: 'Good. Check again whenever you notice yourself leaning in.',
+        steps: [
+            { cue: 'Feet', text: 'Both feet flat on the floor, knees at about hip height.', seconds: 6 },
+            { cue: 'Back', text: 'Sit back: your lower back against the chair.', seconds: 6 },
+            { cue: 'Shoulders', text: 'Let your shoulders drop and relax your arms.', seconds: 6 },
+            { cue: 'Screen', text: 'Top of the screen at eye level, about an arm\'s length away.', seconds: 6 },
+            { cue: 'Breathe', text: 'One slow breath, from the belly.', seconds: 6 },
+        ],
+    },
 };
 
 function loadPrefs() {
@@ -112,8 +168,8 @@ function createCoachUI({ ValidationCode }) {
         blink: $('coach-blink'),
         breath: $('coach-breath'),
         message: $('coach-message'),
-        btnBreathe: $('coach-breathe'),
-        btnEyes: $('coach-eyes'),
+        suggestCard: $('suggest-card'),
+        suggestions: document.querySelectorAll('[data-suggest]'),
         overlay: $('coach-overlay'),
         visual: $('coach-visual'),
         circle: $('coach-circle'),
@@ -136,6 +192,10 @@ function createCoachUI({ ValidationCode }) {
     let quality = null;
     let latest = { breath: null, pulse: null }; // last raw samples
     let dialog = null;  // { kind, stage, ... } while the overlay is open
+    let startedAt = 0;  // Date.now() of Start
+    const snoozed = {};       // kind → Date.now() until which it stays hidden
+    const lastDone = {};      // kind → Date.now() it was last done
+    let postureSamples = [];  // { t, bad }
 
     const PRESENCE = {
         [ValidationCode.kNoFaceFound]: 'away',
@@ -150,6 +210,76 @@ function createCoachUI({ ValidationCode }) {
         [ValidationCode.kMultipleFacesFound]: 'present',
         [ValidationCode.kExcessiveMotion]: 'present',
     };
+
+    const POSTURE_BAD = new Set([
+        ValidationCode.kFaceTooClose,
+        ValidationCode.kFaceTooLow,
+        ValidationCode.kFaceNotCentered,
+        ValidationCode.kFaceNotForward,
+    ]);
+
+    // --- Suggestions: shown only when the state calls for them ------------------------
+    const SC = CONFIG.suggestions;
+    const sinceMs = (kind, from) => Date.now() - Math.max(from, lastDone[kind] || 0);
+
+    // Why each tile is needed right now, or null.
+    function suggestionReason(kind) {
+        const s = status;
+        const now = Date.now();
+        switch (kind) {
+            case 'breathing':
+                return s.strain != null && s.strain >= CONFIG.breathing.enter
+                    ? `You look ${(s.level?.label || 'tense').toLowerCase()}` : null;
+            case 'eyes':
+                return s.blinkRate != null && s.blinkRate <= CONFIG.eyes.lowBlinkRate
+                    ? `${Math.round(s.blinkRate)} blinks/min` : null;
+            case 'posture': {
+                const recent = postureSamples.filter((p) => now - p.t <= SC.postureWindowSeconds * 1000);
+                if (recent.length < 10) return null;
+                const share = recent.filter((p) => p.bad).length / recent.length;
+                return share >= SC.postureShare ? 'Leaning in or slouching' : null;
+            }
+            case 'stretch':
+                return s.onScreenMs >= SC.stretchMinutes * 60_000 && sinceMs(kind, 0) >= SC.stretchMinutes * 60_000
+                    ? `${formatMinutes(s.onScreenMs)} at the desk` : null;
+            case 'wrists':
+                return s.onScreenMs >= SC.wristsMinutes * 60_000 && sinceMs(kind, 0) >= SC.wristsMinutes * 60_000
+                    ? `${formatMinutes(s.onScreenMs)} of typing` : null;
+            case 'water':
+                return sinceMs(kind, startedAt) >= SC.waterMinutes * 60_000
+                    ? `Nothing in ${formatMinutes(sinceMs(kind, startedAt))}` : null;
+            case 'break':
+                return s.onScreenMs >= CONFIG.breaks.continuousMinutes * 60_000
+                    ? `${formatMinutes(s.onScreenMs)} without a break` : null;
+            default:
+                return null;
+        }
+    }
+
+    function renderSuggestions() {
+        const now = Date.now();
+        let any = false;
+        for (const tile of ui.suggestions) {
+            const kind = tile.dataset.suggest;
+            const reason = status.running && !(snoozed[kind] > now) ? suggestionReason(kind) : null;
+            tile.hidden = !reason;
+            if (reason) {
+                any = true;
+                tile.querySelector('.suggest-sub').textContent = reason;
+            }
+        }
+        ui.suggestCard.hidden = !any;
+    }
+
+    function snooze(kind) {
+        snoozed[kind] = Date.now() + SC.snoozeMinutes * 60_000;
+        renderSuggestions();
+    }
+
+    function markDone(kind) {
+        lastDone[kind] = Date.now();
+        snooze(kind);
+    }
 
     // --- Settings switches --------------------------------------------------
     for (const [key, id] of [['breathing', 'coach-pref-breathing'], ['eyes', 'coach-pref-eyes'], ['breaks', 'coach-pref-breaks'], ['pulse', 'coach-pref-pulse']]) {
@@ -239,6 +369,7 @@ function createCoachUI({ ValidationCode }) {
             }
         }
         render();
+        renderSuggestions();
         sendTrayStatus();
         if (dialog?.kind === 'breathing' && dialog.stage === 'run') {
             if (latest.breath != null) dialog.breaths.push({ t: now, v: latest.breath });
@@ -249,7 +380,9 @@ function createCoachUI({ ValidationCode }) {
     // --- Reminders -------------------------------------------------------------------
     function copyFor(kind) {
         const c = { ...COPY[kind] };
-        if (kind === 'break') {
+        if (kind === 'break' && !status.running) {
+            c.body = 'Stand up, stretch, drink some water, look out of the window. A few minutes away from the screen do more than you think.';
+        } else if (kind === 'break') {
             c.body = `You have been in front of the screen for ${formatMinutes(status.onScreenMs)} without a break. ` +
                 'Stand up, stretch, drink some water, look out of the window. ' +
                 `LESS counts it as a break once you have been away for ${CONFIG.breaks.awayMinutes} minutes.`;
@@ -344,6 +477,7 @@ function createCoachUI({ ValidationCode }) {
         ui.live.textContent = 'Slow breathing is a quick way to unwind between tasks.';
         ui.go.textContent = 'Close';
         setMessage('Breathing break done.');
+        markDone('breathing');
         ui.go.focus();
     }
 
@@ -374,6 +508,47 @@ function createCoachUI({ ValidationCode }) {
             ui.live.textContent = '';
             ui.go.textContent = 'Close';
             setMessage('Eye break done.');
+            markDone('eyes');
+        }, 1000);
+    }
+
+    function startRoutine(kind) {
+        const r = ROUTINES[kind];
+        let i = 0;
+        let left = r.steps[0].seconds;
+        dialog = { kind, stage: 'run' };
+        ui.overlay.dataset.stage = 'run';
+        ui.visual.hidden = false;
+        ui.circle.style.transform = 'scale(1)';
+        ui.later.hidden = true;
+        ui.go.textContent = 'Stop';
+        const render = () => {
+            const step = r.steps[i];
+            ui.title.textContent = step.cue;
+            ui.text.textContent = step.text;
+            ui.cue.textContent = `${left}`;
+            ui.live.textContent = `Step ${i + 1} of ${r.steps.length}`;
+        };
+        render();
+        dialog.timer = setInterval(() => {
+            left -= 1;
+            if (left > 0) return render();
+            i += 1;
+            if (i < r.steps.length) {
+                left = r.steps[i].seconds;
+                return render();
+            }
+            stopDialogTimers();
+            dialog = { kind, stage: 'done' };
+            ui.overlay.dataset.stage = 'done';
+            ui.visual.hidden = true;
+            ui.title.textContent = 'Done';
+            ui.text.textContent = r.done;
+            ui.live.textContent = '';
+            ui.go.textContent = 'Close';
+            setMessage(`${COPY[kind].title} done.`);
+            markDone(kind);
+            ui.go.focus();
         }, 1000);
     }
 
@@ -382,17 +557,28 @@ function createCoachUI({ ValidationCode }) {
         if (dialog.stage !== 'offer') return closeDialog();
         if (dialog.kind === 'breathing') return startBreathing();
         if (dialog.kind === 'eyes') return startEyes();
+        if (ROUTINES[dialog.kind]) return startRoutine(dialog.kind);
+        if (dialog.kind === 'water') {
+            closeDialog();
+            markDone('water');
+            return setMessage('Water: done. Keep a glass on the desk.');
+        }
         // Break: close and step away; the window goes back to the top bar.
         closeDialog();
+        markDone('break');
         setMessage('Enjoy the break: LESS counts it while you are away.');
         if (status.running) window.appShell.hideToTray();
     });
-    ui.later.addEventListener('click', closeDialog);
+    ui.later.addEventListener('click', () => {
+        if (dialog?.stage === 'offer') snooze(dialog.kind);
+        closeDialog();
+    });
     ui.overlay.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeDialog();
     });
-    ui.btnBreathe.addEventListener('click', () => openOffer('breathing'));
-    ui.btnEyes.addEventListener('click', () => openOffer('eyes'));
+    for (const tile of ui.suggestions) {
+        tile.addEventListener('click', () => openOffer(tile.dataset.suggest));
+    }
     window.appShell.onNudgeOpen(openOffer);
 
     // --- Hooks for renderer.js ----------------------------------------------------------
@@ -405,6 +591,9 @@ function createCoachUI({ ValidationCode }) {
             quality = null;
             lastIcon = null;
             coach.start(Date.now());
+            startedAt = Date.now();
+            postureSamples = [];
+            for (const k of Object.keys(snoozed)) delete snoozed[k];
             status = coach.status(Date.now());
             clearInterval(tickTimer);
             tickTimer = setInterval(tick, CONFIG.tickMs);
@@ -423,6 +612,7 @@ function createCoachUI({ ValidationCode }) {
             if (dialog?.stage === 'offer') closeDialog();
             setMessage('Start a measurement to get reminders.');
             render();
+            renderSuggestions();
         },
 
         metrics(decoded) {
@@ -435,7 +625,15 @@ function createCoachUI({ ValidationCode }) {
         },
 
         validation(code) {
-            coach.presence(PRESENCE[code] || null, Date.now());
+            const now = Date.now();
+            coach.presence(PRESENCE[code] || null, now);
+            if (PRESENCE[code] === 'present') {
+                postureSamples.push({ t: now, bad: POSTURE_BAD.has(code) });
+                const cutoff = now - SC.postureWindowSeconds * 1000;
+                if (postureSamples.length > 500 || postureSamples[0].t < cutoff) {
+                    postureSamples = postureSamples.filter((p) => p.t >= cutoff);
+                }
+            }
         },
 
         // Camera signal quality (renderer.js) → dot on the heart.

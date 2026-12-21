@@ -325,7 +325,7 @@ let minuteTimer = null;
 let minuteFirstDataAt = null; // performance.now() of the first sample this minute
 
 function recordMetrics(metrics) {
-    if (sessionId === null) return;
+    if (sessionId === null || autoPaused) return;
     minuteClassifier.add(metrics);
     if (minuteFirstDataAt === null) minuteFirstDataAt = performance.now();
 }
@@ -336,6 +336,7 @@ async function startRecording() {
         minuteClassifier.reset();
         minuteFirstDataAt = null;
         minuteTimer = setInterval(flushMinute, MINUTE_MS);
+        resetPresence();
         els.historyStatus.textContent = '● recording';
     } catch (err) {
         sessionId = null;
@@ -374,10 +375,101 @@ async function flushMinute() {
     }
 }
 
+// Auto-pause when the user leaves the desk ----------------------------------
+// The SDK keeps running (so we can see the user come back), but when no
+// face has been seen for a while the recording is paused: the partial minute
+// is saved, no new minutes are written, and the clock restarts on return.
+// Short absences (looking away, a glance at the phone) don't count.
+//
+// "Present" means a code that proves a face is in the frame. Anything else —
+// no face, face too low (what the SDK reports when you stand up), motion,
+// camera tuning, or no reports at all — counts as away, so codes flickering
+// while you walk off don't keep restarting the timer.
+const AWAY_PAUSE_MS = 10_000;   // no face seen for this long → pause
+const BACK_RESUME_MS = 3_000;   // face seen continuously for this long → resume
+const PRESENT_CODES = new Set([
+    ValidationCode.kOk,
+    ValidationCode.kFaceNotCentered,
+    ValidationCode.kFaceSizeOutOfRange,
+    ValidationCode.kFaceTooClose,
+    ValidationCode.kFaceTooFar,
+    ValidationCode.kFaceTooHigh,
+    ValidationCode.kFaceNotForward,
+    ValidationCode.kMultipleFacesFound,
+]);
+
+let autoPaused = false;
+let lastPresentAt = 0;    // performance.now() of the last "face here" code
+let presentSince = null;  // start of the current unbroken run of "face here" codes
+let presenceTimer = null;
+
+function reportPresence(code) {
+    const now = performance.now();
+    if (PRESENT_CODES.has(code)) {
+        lastPresentAt = now;
+        if (presentSince === null) presentSince = now;
+    } else {
+        presentSince = null;
+    }
+}
+
+function checkPresence() {
+    if (sessionId === null) return;
+    const now = performance.now();
+    if (!autoPaused && now - lastPresentAt >= AWAY_PAUSE_MS) {
+        pauseRecording();
+    } else if (autoPaused && presentSince !== null
+        && now - presentSince >= BACK_RESUME_MS && now - lastPresentAt < 2000) {
+        resumeRecording();
+    }
+}
+
+function resetPresence() {
+    autoPaused = false;
+    // Give the camera the usual grace period after Start before pausing.
+    lastPresentAt = performance.now();
+    presentSince = null;
+    clearInterval(presenceTimer);
+    presenceTimer = setInterval(checkPresence, 1000);
+}
+
+async function pauseRecording() {
+    autoPaused = true;
+    clearInterval(minuteTimer);
+    minuteTimer = null;
+    console.log(`[record] auto-pause: no face for ${Math.round((performance.now() - lastPresentAt) / 1000)} s`);
+    els.historyStatus.textContent = '⏸ paused: you are away';
+    window.appShell.setAway(true);
+    updateActivePath();
+    // Save what was gathered before leaving (flushMinute skips it if too short).
+    await flushMinute();
+}
+
+function resumeRecording() {
+    autoPaused = false;
+    minuteClassifier.reset();
+    minuteFirstDataAt = null;
+    clearInterval(minuteTimer);
+    minuteTimer = setInterval(flushMinute, MINUTE_MS);
+    console.log('[record] auto-resume: face back in front of the camera');
+    els.historyStatus.textContent = '● recording';
+    window.appShell.setAway(false);
+    updateActivePath();
+}
+
+function stopPresence() {
+    clearInterval(presenceTimer);
+    presenceTimer = null;
+    presentSince = null;
+    if (autoPaused) window.appShell.setAway(false);
+    autoPaused = false;
+}
+
 // Saves the partial minute in progress (if long enough) and closes the session.
 async function stopRecording() {
     coachUI.stop();
     stopQualityTracking();
+    stopPresence();
     window.appShell.setMonitoring(false);
     if (sessionId === null) return;
     clearInterval(minuteTimer);
@@ -642,9 +734,9 @@ function buildSdk() {
             els.btnReset.disabled = false;
             // Monitoring stopped: grey badge, and bring the window back so
             // the error is visible.
-            cancelHideNotice();
             coachUI.stop();
             stopQualityTracking();
+            stopPresence();
             window.appShell.setMonitoring(false);
             window.appShell.showWindow();
         } else if (status === ProcessingStatus.kIdle || status === ProcessingStatus.kUninitialized) {
@@ -660,6 +752,7 @@ function buildSdk() {
 
     sdk.on('validationStatus', (code, timestampUs, hint) => {
         reportValidation(code);
+        reportPresence(code);
         coachUI.validation(code);
         const name = VALIDATION_NAMES[code] || `Code(${code})`;
         console.log(`[sample] validationStatus ${name} (${code}) ts=${timestampUs} hint=${hint || '-'}`);
@@ -842,8 +935,6 @@ async function startMeasurement() {
         window.appShell.setMonitoring(true);
         startQualityTracking();
         coachUI.start();
-        // Monitoring runs in the background: warn, then shrink to the top-bar badge.
-        showHideNotice();
     } catch (err) {
         closeCamera();
         els.errorBanner.hidden = false;
@@ -856,7 +947,6 @@ async function startMeasurement() {
 }
 
 async function stopMeasurement() {
-    cancelHideNotice();
     els.btnStop.disabled = true;
     await stopRecording();
     try { if (sdk) await sdk.stop(); } catch (err) {
@@ -898,7 +988,6 @@ async function resetSession() {
 // SQLite (db.js), so a day or week survives app restarts. When it ends,
 // monitoring stops, the window comes back and shows the results.
 const PLAN_CHECK_MS = 10_000;
-const HIDE_DELAY_S = 10;    // countdown before the window shrinks to the tray badge
 const RECENT_RESULTS = 3;   // finished sessions listed on the home page
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const pl = {
@@ -910,14 +999,12 @@ const pl = {
     title:        $('hero-title'),
     sub:          $('hero-sub'),
     desc:         $('plan-desc'),
-    includes:     $('plan-includes'),
     time:         $('plan-time'),
     timeLabel:    $('plan-time-label'),
     path:         $('active-path'),
     pathText:     $('active-path-text'),
     newSession:   $('btn-new-session'),
-    openEmpty:    $('open-empty'),
-    openBody:     $('open-body'),
+    resumeCard:   $('resume-card'),
     openTitle:    $('open-title'),
     openState:    $('open-state'),
     openProgress: $('open-progress'),
@@ -938,11 +1025,10 @@ const res = {
     bars: { physiology: $('res-bar-physiology'), emotions: $('res-bar-emotions'), habits: $('res-bar-habits') },
     btnNew: $('res-new'), btnClose: $('res-close'),
 };
-const hn = { box: $('hide-notice'), count: $('hide-count'), bar: $('hide-bar'), now: $('hide-now'), keep: $('hide-keep') };
+const btnTray = $('btn-tray');
 let plan = null;      // active plan row from the DB, or null
 let planTimer = null;
 let finishingPlan = false;
-let hideTimer = null;
 
 // Starting or running (Stop is enabled only then).
 const isRecording = () => !els.btnStop.disabled;
@@ -995,8 +1081,7 @@ function setView(name) {
 function updatePlanTimes() {
     pl.bar.hidden = !plan;
     $('plan-ring').classList.toggle('has-progress', plan?.ends_at != null);
-    pl.openEmpty.hidden = !!plan;
-    pl.openBody.hidden = !plan;
+    pl.resumeCard.hidden = !plan;
     if (!plan) {
         pl.time.textContent = '—';
         pl.timeLabel.textContent = 'Remaining';
@@ -1024,16 +1109,19 @@ function updatePlanTimes() {
     }
 }
 
-// Top bar tab and open-session state: recording or paused.
+// Top bar tab and open-session state: recording, paused (user away) or paused.
 function updateActivePath() {
-    const recording = !!plan && isRecording();
+    const running = !!plan && isRecording();
+    const recording = running && !autoPaused;
+    const state = recording ? 'Recording' : running ? 'Paused (away)' : 'Paused';
     pl.path.classList.toggle('is-active', !!plan);
     pl.path.classList.toggle('is-recording', recording);
     pl.pathText.textContent = plan ? planName(plan) : 'No active plan';
-    pl.path.title = !plan ? '' : recording ? 'Recording' : 'Paused';
-    pl.openState.textContent = recording ? 'Recording' : 'Paused';
+    pl.path.title = plan ? state : '';
+    pl.openState.textContent = state;
     pl.openState.className = recording ? 'status status-running' : 'status';
-    pl.openGo.textContent = recording ? 'Open' : 'Resume';
+    pl.openGo.textContent = running ? 'Open' : 'Resume';
+    btnTray.hidden = !isRecording();
 }
 
 function renderPlan() {
@@ -1041,7 +1129,6 @@ function renderPlan() {
     pl.title.textContent = cfg ? cfg.title : 'No session';
     pl.sub.textContent = cfg ? cfg.label : 'Choose a plan on Home';
     pl.desc.textContent = cfg ? cfg.description : 'No active plan: choose one on Home.';
-    fillList(pl.includes, cfg ? cfg.results : []);
     for (const card of pl.cards.children) card.classList.toggle('is-active', plan?.kind === card.dataset.kind);
     updatePlanTimes();
     updateActivePath();
@@ -1148,38 +1235,6 @@ async function finishPlan() {
         finishingPlan = false;
         window.appShell.showWindow();
     }
-}
-
-// "The window closes in 10 s" popup ---------------------------------------------
-// Shown once monitoring has started. When the countdown ends (or on "Close
-// now") the window shrinks to the heart badge in the top bar.
-function showHideNotice() {
-    clearInterval(hideTimer);
-    let left = HIDE_DELAY_S;
-    const render = () => { hn.count.textContent = `${left} ${left === 1 ? 'second' : 'seconds'}`; };
-    render();
-    hn.box.style.setProperty('--countdown', `${HIDE_DELAY_S}s`);
-    hn.bar.classList.remove('is-running');
-    hn.box.hidden = false;
-    void hn.bar.offsetWidth; // restart the bar animation
-    hn.bar.classList.add('is-running');
-    hn.now.focus();
-    hideTimer = setInterval(() => {
-        left -= 1;
-        if (left <= 0) hideNow();
-        else render();
-    }, 1000);
-}
-
-function cancelHideNotice() {
-    clearInterval(hideTimer);
-    hideTimer = null;
-    hn.box.hidden = true;
-}
-
-function hideNow() {
-    cancelHideNotice();
-    window.appShell.hideToTray();
 }
 
 // Finished sessions: latest on Home, all on the Results page -------------------
@@ -1449,11 +1504,8 @@ res.btnNew.addEventListener('click', () => {
     setView('home');
 });
 
-hn.now.addEventListener('click', hideNow);
-hn.keep.addEventListener('click', cancelHideNotice);
-hn.box.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') cancelHideNotice();
-});
+// While recording, the window can shrink to the heart badge in the top bar.
+btnTray.addEventListener('click', () => window.appShell.hideToTray());
 
 menu.addEventListener('click', (e) => {
     const item = e.target.closest('.menu-item');
