@@ -3,7 +3,7 @@
   "productName": "LESS",
   "version": "0.0.0",
   "private": true,
-  "description": "LESS: digital-stress awareness with small daily tips, powered by the SmartSpectra SDK.",
+  "description": "LESS: better habits at the computer, with small daily tips, powered by the SmartSpectra SDK.",
   "main": "main.js",
   "scripts": {
     "build": "npm run build:renderer && npm run build:preload",
@@ -42,6 +42,7 @@
     "files": [
       "main.js",
       "db.js",
+      "consent.js",
       "wellbeing.js",
       "stress.config.js",
       "plans.config.js",
@@ -65,7 +66,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSCameraUsageDescription": "LESS uses the camera, only while you measure, to read breathing and heart rate for wellbeing tips."
+        "NSCameraUsageDescription": "LESS uses the camera, only while you measure, to read breathing and heartbeat and suggest better habits at the computer."
       },
       "extraResources": [
         {

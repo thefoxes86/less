@@ -3,7 +3,7 @@
 // Parameters of the live coach (logic in coach.js): how LESS reacts to the
 // signals WHILE you work, with a reminder at the right moment.
 //
-//   level     live tension level (calm → very tense) from heart rate,
+//   level     live tension level (calm → very busy) from heart rate,
 //             breathing, HRV and stress index against YOUR resting values.
 //             Drives the heart in the top bar and the "Right now" card.
 //   breathing a one-minute paced-breathing break when the tension stays high.
@@ -37,9 +37,9 @@ module.exports = {
         // First level whose `max` is >= the smoothed strain.
         levels: [
             { max: 0.25, id: 'calm',     label: 'Calm',          color: '--ui-stress-low' },
-            { max: 0.5,  id: 'light',    label: 'A little tense', color: '--ui-stress-moderate' },
-            { max: 0.75, id: 'tense',    label: 'Tense',         color: '--ui-stress-high' },
-            { max: 1,    id: 'veryTense', label: 'Very tense',   color: '--ui-stress-severe' },
+            { max: 0.5,  id: 'light',    label: 'Steady',        color: '--ui-stress-moderate' },
+            { max: 0.75, id: 'tense',    label: 'Busy',          color: '--ui-stress-high' },
+            { max: 1,    id: 'veryTense', label: 'Very busy',    color: '--ui-stress-severe' },
         ],
     },
 

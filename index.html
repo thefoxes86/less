@@ -155,7 +155,7 @@
                 <li><button type="button" class="menu-item" data-view="home" aria-current="page"><svg class="art" aria-hidden="true"><use href="#i-home"/></svg><span class="menu-label">Home</span></button></li>
                 <li><button type="button" class="menu-item" data-view="measure"><svg class="art" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span class="menu-label">Measure</span></button></li>
                 <li><button type="button" class="menu-item" data-view="results"><svg class="art" aria-hidden="true"><use href="#i-cross-pulse"/></svg><span class="menu-label">Results</span></button></li>
-                <li><button type="button" class="menu-item" data-view="wellbeing"><svg class="art" aria-hidden="true"><use href="#i-leaf-cross"/></svg><span class="menu-label">Wellbeing</span></button></li>
+                <li><button type="button" class="menu-item" data-view="wellbeing"><svg class="art" aria-hidden="true"><use href="#i-leaf-cross"/></svg><span class="menu-label">Habits</span></button></li>
                 <li><button type="button" class="menu-item" data-view="settings"><svg class="art" aria-hidden="true"><use href="#i-asterisk"/></svg><span class="menu-label">What to measure</span></button></li>
             </ul>
         </nav>
@@ -172,6 +172,11 @@
                 <button id="btn-new-session" type="button" class="btn-primary btn-new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New session</button>
             </div>
             <div class="topbar-end">
+                <!-- On every page while the camera is on (measurement or camera test) -->
+                <div id="camera-on" class="camera-on" role="status" hidden>
+                    <span class="camera-dot" aria-hidden="true"></span>Camera on
+                    <button id="camera-stop" type="button" class="btn-small">Stop</button>
+                </div>
                 <!-- Only while recording: the window shrinks to the heart in the top bar -->
                 <button id="btn-tray" type="button" class="btn-tray" title="The window closes; recording continues in the background" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>Reduce to icon</button>
             <button id="theme-switch" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="Dark theme" title="Light / dark theme">
@@ -218,7 +223,7 @@
                         <div class="mini-stats">
                             <div class="mini-stat">
                                 <span class="mini-value mini-score" id="today-score">—</span>
-                                <span class="mini-label">Today's stress</span>
+                                <span class="mini-label">Today's pace</span>
                             </div>
                             <div class="mini-stat">
                                 <span class="mini-value" id="today-minutes">0 min</span>
@@ -232,7 +237,7 @@
                     </div>
                     <div class="card">
                         <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-week"/></svg>Last 7 days</div>
-                        <div class="wb-muted">Digital stress day by day: lower is better.</div>
+                        <div class="wb-muted">Your pace at the computer, day by day: lower is lighter.</div>
                         <div id="week-chart" class="chart-box"></div>
                     </div>
                     <div class="card tip-card">
@@ -284,7 +289,7 @@
                         <span class="stat-icon tone-accent-2"><svg class="art" aria-hidden="true"><use href="#i-heart-pulse"/></svg></span>
                         <div class="stat-text">
                             <div class="stat-value"><span id="readout-pulse">—</span> <span class="stat-unit">bpm</span></div>
-                            <div class="stat-label">Heart rate</div>
+                            <div class="stat-label">Heartbeat</div>
                         </div>
                     </div>
                     <div class="stat">
@@ -298,7 +303,7 @@
                         <span class="stat-icon tone-state"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0M9 9v.5M15 9v.5"/></svg></span>
                         <div class="stat-text">
                             <div class="stat-value"><span id="emotion-label">—</span></div>
-                            <div class="stat-label">Emotional state</div>
+                            <div class="stat-label">Mood</div>
                         </div>
                     </div>
                     <div class="stat">
@@ -365,7 +370,7 @@
                         <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Right now</div>
                         <span class="coach-level" id="coach-level" aria-live="polite">Not measuring</span>
                     </div>
-                    <div class="coach-meter" title="Tension compared with your resting values"><div id="coach-meter-fill"></div></div>
+                    <div class="coach-meter" title="Your pace now compared with your usual one"><div id="coach-meter-fill"></div></div>
                     <div class="mini-stats">
                         <div class="mini-stat"><span class="mini-value" id="coach-screen">—</span><span class="mini-label">On screen, no break</span></div>
                         <div class="mini-stat"><span class="mini-value" id="coach-breath">—</span><span class="mini-label">Breaths /min</span></div>
@@ -381,7 +386,7 @@
                     </div>
                     <div class="live-grid">
                         <div>
-                            <div class="live-head">Heart rate</div>
+                            <div class="live-head">Heartbeat</div>
                             <div id="live-pulse" class="chart-box"></div>
                         </div>
                         <div>
@@ -411,7 +416,7 @@
                 <div id="result-filters" class="filters" role="group" aria-label="Filter by plan"></div>
                 <div class="card">
                     <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Trend</div>
-                    <div class="wb-muted">Stress score of each session (lower is better) and your average. Select one for the details.</div>
+                    <div class="wb-muted">Pace of each session (lower is lighter) and your average. Select one for the details.</div>
                     <div id="results-chart" class="chart-box"></div>
                 </div>
                 <div class="card">
@@ -424,26 +429,26 @@
             </section>
 
             <section class="view view-narrow" data-view="wellbeing" hidden>
-                <h2 class="view-title"><svg class="art art-title" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Wellbeing</h2>
+                <h2 class="view-title"><svg class="art art-title" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Your habits</h2>
                 <div class="card">
                     <div class="history-head">
-                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Digital wellbeing</div>
+                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-leaf-cross"/></svg>Your day at the computer</div>
                         <div id="history-status" class="history-status"></div>
                     </div>
                     <div class="wb-score-row">
                         <div class="wb-score" id="wb-score">—</div>
                         <div>
-                            <div class="wb-level" id="wb-level">Today's digital stress</div>
+                            <div class="wb-level" id="wb-level">Today's pace</div>
                             <div class="wb-muted" id="wb-today-sub">No data recorded today.</div>
                         </div>
                     </div>
                     <div class="wb-bars">
-                        <div class="wb-bar"><span>Body</span><div class="wb-track"><div id="wb-bar-physiology"></div></div></div>
-                        <div class="wb-bar"><span>Emotions</span><div class="wb-track"><div id="wb-bar-emotions"></div></div></div>
+                        <div class="wb-bar"><span>Rhythm</span><div class="wb-track"><div id="wb-bar-physiology"></div></div></div>
+                        <div class="wb-bar"><span>Mood</span><div class="wb-track"><div id="wb-bar-emotions"></div></div></div>
                         <div class="wb-bar"><span>Habits</span><div class="wb-track"><div id="wb-bar-habits"></div></div></div>
                     </div>
                     <div class="history-row"><span class="history-key">Overall average</span> <span id="history-overall">—</span></div>
-                    <div class="history-row"><span class="history-key">Burnout risk</span> <span id="wb-burnout">—</span></div>
+                    <div class="history-row"><span class="history-key">Weekly rhythm</span> <span id="wb-burnout">—</span></div>
                     <div class="wb-days" id="wb-days" title="Last 14 days"></div>
                     <ul class="wb-tips" id="wb-tips"></ul>
                     <div class="wb-muted" id="wb-note"></div>
@@ -451,7 +456,7 @@
 
                 <div class="card">
                     <div class="card-head">
-                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-cross"/></svg>Time per emotion</div>
+                        <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-cross"/></svg>Time per mood</div>
                         <div class="segmented" role="group" aria-label="Period">
                             <button type="button" data-range="today" aria-pressed="true">Today</button>
                             <button type="button" data-range="all" aria-pressed="false">All time</button>
@@ -461,14 +466,12 @@
                 </div>
 
                 <div class="card">
-                    <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-asterisk"/></svg>Resting calibration</div>
+                    <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-asterisk"/></svg>Your usual rhythm</div>
                     <div class="wb-muted" id="calib-text"></div>
                     <div class="progress"><div id="calib-progress"></div></div>
-                    <div class="mini-stats mini-stats-4">
-                        <div class="mini-stat"><span class="mini-value" id="calib-pulse">—</span><span class="mini-label">Resting heart rate</span></div>
-                        <div class="mini-stat"><span class="mini-value" id="calib-breath">—</span><span class="mini-label">Resting breathing</span></div>
-                        <div class="mini-stat"><span class="mini-value" id="calib-hrv">—</span><span class="mini-label">Resting HRV</span></div>
-                        <div class="mini-stat"><span class="mini-value" id="calib-stress">—</span><span class="mini-label">Stress index</span></div>
+                    <div class="mini-stats">
+                        <div class="mini-stat"><span class="mini-value" id="calib-pulse">—</span><span class="mini-label">Usual heartbeat</span></div>
+                        <div class="mini-stat"><span class="mini-value" id="calib-breath">—</span><span class="mini-label">Usual breathing</span></div>
                     </div>
                 </div>
             </section>
@@ -480,17 +483,17 @@
                         <span class="check"></span>
                         <span>Breathing <em>(always on)</em></span>
                     </div>
-                    <p class="toggle-help">How many times you breathe per minute, from the movement of your chest. It is the basis of every measurement: short, fast breathing often goes with stress.</p>
+                    <p class="toggle-help">How many times you breathe per minute, from the movement of your chest. It is the basis of every session: breathing often speeds up on busy days.</p>
                     <label class="toggle">
                         <input type="checkbox" id="m-cardio" checked>
-                        <span>Heart <em>(heart rate, blood pressure, HRV)</em></span>
+                        <span>Heart <em>(heartbeat and its rhythm)</em></span>
                     </label>
-                    <p class="toggle-help">Heart rate and heart rate variability (HRV), read from the video of your face. Lower HRV than usual is the physical signal most linked to stress.</p>
+                    <p class="toggle-help">How fast your heart beats and how its rhythm varies, read from the video of your face. It helps tell a busy moment from a calm one.</p>
                     <label class="toggle">
                         <input type="checkbox" id="m-face" checked>
                         <span>Face <em>(expressions, blinking, talking)</em></span>
                     </label>
-                    <p class="toggle-help">Expressions, blinking and when you talk. They help recognize your emotional state and eye strain.</p>
+                    <p class="toggle-help">Expressions, blinking and when you talk. They help suggest your mood and when to rest your eyes.</p>
                 </div>
 
                 <div class="card">
@@ -499,7 +502,7 @@
                         <input type="checkbox" id="coach-pref-breathing" checked>
                         <span>Breathing break <em>(heart, breathing)</em></span>
                     </label>
-                    <p class="toggle-help">When your breathing and heart stay faster than your resting values for a few minutes, LESS suggests one minute of slow breathing, paced on your own breathing.</p>
+                    <p class="toggle-help">When your breathing and heart stay faster than usual for a few minutes, LESS suggests one minute of slow breathing, paced on your own breathing.</p>
                     <label class="toggle">
                         <input type="checkbox" id="coach-pref-eyes" checked>
                         <span>Rest your eyes <em>(face: blinking)</em></span>
@@ -514,7 +517,7 @@
                         <input type="checkbox" id="coach-pref-pulse" checked>
                         <span>Beating heart in the top bar</span>
                     </label>
-                    <p class="toggle-help">The heart takes the color of how tense you are right now and beats at your heart rate. Turn it off if your panel flickers.</p>
+                    <p class="toggle-help">The heart takes the color of your pace right now and beats along with yours. Turn it off if your panel flickers.</p>
                 </div>
 
                 <div class="card">
@@ -536,11 +539,30 @@
                 <div class="card">
                     <div class="panel-label"><svg class="art art-sm" aria-hidden="true"><use href="#i-heart-cross"/></svg>Your data</div>
                     <ul class="check-list">
-                        <li>The app saves only a per-minute summary (heart rate, breathing, HRV, emotional state) in a file on your computer.</li>
-                        <li>The app does not save images or video from the camera.</li>
-                        <li>The video is analyzed by Presage's SmartSpectra SDK, which requires an API key: to find out what data it exchanges with their servers, see their privacy policy.</li>
+                        <li>LESS never saves images or video from the camera.</li>
+                        <li>LESS has no servers of its own: it doesn't send your data anywhere.</li>
+                        <li>The video is analyzed by Presage's SmartSpectra SDK, which contacts Presage's servers to check the API key. Its optional telemetry is turned off. Presage's own privacy policy applies: api.physiology.presagetech.com/privacypolicy</li>
                         <li>You can stop the measurement whenever you want, also from the heart in the top bar.</li>
                     </ul>
+                    <div class="data-row">
+                        <div>
+                            <strong>Camera consent</strong>
+                            <div class="wb-muted" id="consent-status" aria-live="polite"></div>
+                        </div>
+                        <button id="consent-toggle" type="button" class="btn-small">Review and agree</button>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="history-pref">
+                        <span>Keep a history on this computer</span>
+                    </label>
+                    <p class="toggle-help">Saves one row of averages per minute (heartbeat and its rhythm, breathing, blinking, talking, mood), with no expiry, until you delete it. When off, results are kept only until you close LESS.</p>
+                    <div class="data-row">
+                        <div>
+                            <strong>Delete history</strong>
+                            <div class="wb-muted" id="history-info" aria-live="polite"></div>
+                        </div>
+                        <button id="history-delete" type="button" class="btn-small">Delete history</button>
+                    </div>
                 </div>
             </section>
         </main>
@@ -576,8 +598,8 @@
                 </div>
             </div>
             <div class="wb-bars">
-                <div class="wb-bar"><span>Body</span><div class="wb-track"><div id="res-bar-physiology"></div></div></div>
-                <div class="wb-bar"><span>Emotions</span><div class="wb-track"><div id="res-bar-emotions"></div></div></div>
+                <div class="wb-bar"><span>Rhythm</span><div class="wb-track"><div id="res-bar-physiology"></div></div></div>
+                <div class="wb-bar"><span>Mood</span><div class="wb-track"><div id="res-bar-emotions"></div></div></div>
                 <div class="wb-bar"><span>Habits</span><div class="wb-track"><div id="res-bar-habits"></div></div></div>
             </div>
             <div class="res-section">
@@ -585,7 +607,7 @@
                 <div class="res-timeline" id="res-timeline"></div>
             </div>
             <ul class="res-list" id="res-highlights"></ul>
-            <div class="history-row" id="res-burnout-row" hidden><span class="history-key">Burnout risk</span> <span id="res-burnout"></span></div>
+            <div class="history-row" id="res-burnout-row" hidden><span class="history-key">Weekly rhythm</span> <span id="res-burnout"></span></div>
             <div class="res-section" id="res-tips-section">
                 <div class="panel-label">Tips</div>
                 <ul class="res-list" id="res-tips"></ul>
@@ -594,6 +616,53 @@
             <div class="overlay-actions">
                 <button id="res-new" type="button" class="btn-primary">New measurement</button>
                 <button id="res-close" type="button" class="btn-small">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consent: before the camera is ever turned on (renderer.js, consent.js) -->
+    <div id="consent-screen" class="overlay consent-screen" hidden>
+        <div class="overlay-card consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-lead">
+            <h2 id="consent-title" tabindex="-1">Can LESS use your camera?</h2>
+            <p id="consent-lead" class="overlay-sub">LESS helps you build good habits at the computer. To do that, it reads a few signals from the video of your webcam. The camera stays off unless you agree.</p>
+            <dl class="consent-list">
+                <div>
+                    <dt>What is captured</dt>
+                    <dd>Video of your face and chest, never audio. From it come your heartbeat and how its rhythm varies, breathing, blinking, talking and facial expression.</dd>
+                </div>
+                <div>
+                    <dt>What it is for</dt>
+                    <dd>A picture of your pace at the computer, the mood that fits best, and reminders to breathe, rest your eyes or take a break. LESS is about everyday habits: it is not a medical device.</dd>
+                </div>
+                <div>
+                    <dt>When the camera is on</dt>
+                    <dd>Only during a measurement you start, or when you try the camera. Measurements continue in the background, and the camera stays on during the automatic pause to notice when you return. “Camera on” with a Stop button is always shown in the window; the heart in the system bar shows it when the window is hidden.</dd>
+                </div>
+                <div>
+                    <dt>What is saved</dt>
+                    <dd>Never images or video. Results stay in memory and disappear when you close LESS, unless you turn on the history below.</dd>
+                </div>
+                <div>
+                    <dt>What is sent</dt>
+                    <dd>LESS sends nothing to servers of its own and uses no AI services. The video is analyzed by Presage's SmartSpectra SDK, which contacts Presage's servers to check the API key. Presage's privacy policy allows it to collect vital signs and use them for research: api.physiology.presagetech.com/privacypolicy</dd>
+                </div>
+                <div>
+                    <dt>SDK telemetry</dt>
+                    <dd>Off. LESS turns off the technical usage reports the SDK sends by default.</dd>
+                </div>
+            </dl>
+            <div id="consent-history-row">
+                <label class="toggle">
+                    <input type="checkbox" id="consent-history">
+                    <span>Keep a history on this computer <em>(optional)</em></span>
+                </label>
+                <p class="toggle-help">Saves averages for each minute, so you can see trends and continue a plan after closing LESS. You can delete it at any time.</p>
+            </div>
+            <p class="overlay-sub">Measure only yourself, and make sure anyone else in the frame is fine with it. You can withdraw your consent at any time in “What to measure”.</p>
+            <p id="consent-error" class="consent-error" role="alert" hidden></p>
+            <div class="overlay-actions">
+                <button id="consent-decline" type="button">I don't agree</button>
+                <button id="consent-agree" type="button" class="btn-primary">I agree</button>
             </div>
         </div>
     </div>

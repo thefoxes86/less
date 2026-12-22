@@ -27,8 +27,8 @@
 ## 1. Application concept [TO BE DEFINED]
 
 - **App name:** LESS
-- **One-sentence idea:** Digital stress is still little known and hard to keep track of: LESS
-  helps you improve your digital habits with small daily tips.
+- **One-sentence idea:** Hours at the computer slip by unnoticed: LESS helps you build better
+  everyday habits with small tips at the right moment.
 - **Challenge category** (choose one or more):
   - [ ] Best Overall Human-Sensing App
   - [ ] Best Game or Interactive Experience
@@ -93,8 +93,8 @@ Platforms supported by the Node SDK: Linux x64/ARM64, Windows x64, macOS Apple S
   - The screen also asks whether to keep the local history (§3.4): off by default.
   - The heart in the top bar, the tray icon and the "Stop" button stay visible while the camera
     is on, also when the window is reduced to the icon.
-- **Status (2026-12-21): not implemented.** There is no consent screen yet, and the permission
-  handler grants the camera without checking consent. See TODO.md.
+- **Status (2026-12-22): implemented** (`consent.js`, `main.js`, consent section of `renderer.js`).
+  The coach exercises never turn on the camera themselves: they only use a measurement already running.
 
 ### 3.2 Signal detection
 - Run SmartSpectra on the webcam stream and read at least one live signal.
@@ -132,8 +132,9 @@ and a cooldown.
 - What the app stores when the history is on: one row per monitored minute in SQLite
   (`heartbeat.db` in the app's userData folder, `db.js`) with averaged heart rate, breathing, HRV,
   stress index and the dominant emotional state. Never images or video.
-- Status (2026-12-21): the history is **always** saved (it should be opt-in), there is no
-  "Delete history" button or IPC handler, and the telemetry choice is neither made nor documented.
+- Status (2026-12-22): implemented. The history is opt-in; when off, the same database lives in
+  memory, so results (and open plans, multi-day ones included) are lost when the app closes.
+  "Delete history" is in "What to measure". SDK telemetry is **off** (`enableTelemetry: false`).
 
 ### 3.5 Measurement plans and recording
 - Plans offered as cards on Home (`plans.config.js`): **Fast Check-up** (1 h), **Focus Block**
@@ -160,8 +161,11 @@ and a cooldown.
 - A trend over the last days and small daily tips.
 - The physiology is calibrated on the user's own calm values; until there is enough history the
   report says it is still calibrating.
-- Wording: the "Burnout risk" label is too close to a medical claim and must be renamed
-  (e.g. "Digital strain trend") in the interface, the README and the post.
+- Wording (2026-12-22): the interface speaks only of everyday habits at the computer. The score is
+  the **pace** (Easy, Steady, Busy, Very busy), burnout risk is **Weekly rhythm**, the emotional
+  state is the **mood**, heart rate is the **heartbeat**; HRV and the stress index are not shown.
+  Use the same words in the README, the video and the post. The names used in the code and in the
+  database are unchanged and never shown.
 
 ---
 
@@ -234,13 +238,13 @@ It must explain:
 ## 8. Acceptance criteria
 
 - [ ] The app starts on Ubuntu by following only the README
-- [ ] Without consent the camera never turns on
+- [x] Without consent the camera never turns on
 - [ ] At least one live Presage signal is read and shown in real time
 - [ ] The signal changes the experience in a visible or audible way
 - [ ] No medical wording in the interface, the README or the post
 - [ ] No keys or tokens in the repository (check the git history too)
 - [ ] Common errors handled with clear messages
-- [ ] Consent and Data Handling section present and complete
+- [ ] Consent and Data Handling section present and complete (README done, DEV post missing)
 - [ ] Demo video recorded
 
 ---
@@ -255,24 +259,24 @@ It must explain:
 
 ## 10. To be checked
 
-- The full official rules have not been read:
+- Consent, privacy and submission rules checked on 2026-12-22; general rules
+  (https://dev.to/page/official-hackathon-rules) not read yet. Contest rules:
   https://dev.to/page/presage-2026-12-09-contest-rules
 - Rules and FAQ: https://dev.to/challenges/presage-2026-12-09
 
 ---
 
-## 11. What is missing (checked against the code on 2026-12-21)
+## 11. What is missing (checked against the code on 2026-12-22)
 
 In priority order:
-1. **Consent** (§3.1): consent screen, consent check in the permission handler, withdrawal
-   from the settings.
-2. **History** (§3.4): make it opt-in and add a "Delete history" button.
-3. **Telemetry** (§3.4, §6): decide, then document it in the app and the README.
-4. **README** (§5, §6): still the SmartSpectra quickstart README; write all 10 sections, including
-   Consent and Data Handling. It must say the key goes in `.env`, not in `renderer.js`.
+1. ~~**Consent** (§3.1)~~: done.
+2. ~~**History** (§3.4)~~: done, opt-in with "Delete history".
+3. ~~**Telemetry** (§3.4, §6)~~: done, turned off and documented.
+4. **README** (§5, §6): Consent and Data Handling is written (reuse it in the DEV post); the rest is
+   still the SmartSpectra quickstart README. It must say the key goes in `.env`, not in `renderer.js`.
 5. **Files**: `.env.example`, `LICENSE`, `docs/screenshots/`.
 6. **Errors** (§3.2): missing API key, no webcam / permission denied, no network.
-7. **Wording**: rename "Burnout risk" (§3.7).
+7. ~~**Wording** (§3.7)~~: done.
 8. **Challenge category** (§1): choose one.
 9. **`package.json`**: pin `@smartspectra/node-sdk` instead of `latest`; align the minimum
    Node version between the README (22.12+) and this spec (20).

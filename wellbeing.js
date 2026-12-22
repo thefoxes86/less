@@ -176,7 +176,7 @@ function burnoutRisk(scored, base) {
     const b = C.burnout;
     const recent = scored.slice(0, b.windowDays);
     if (recent.length < b.minDays) {
-        return { phase: null, label: 'Not enough data', risk: null, color: null,
+        return { phase: null, label: 'Not enough data', color: null,
             days: recent.length, highDays: null, reason: `Needs at least ${b.minDays} days with data.` };
     }
     const highDays = recent.filter((d) => d.score >= C.score.highDay).length;
@@ -190,13 +190,13 @@ function burnoutRisk(scored, base) {
     if (highDays >= 1) phase = 'alarm';
     if (highDays >= b.resistanceDays) phase = 'resistance';
     if (highDays >= b.exhaustionDays || (highDays >= b.resistanceDays && (hrvDown || tired))) phase = 'exhaustion';
-    reasons.push(`${highDays} of ${recent.length} days with high stress`);
+    reasons.push(`${highDays} of ${recent.length} busy days`);
     const signs = [];
-    if (hrvDown) signs.push('HRV below your average');
-    if (tired) signs.push('frequent tiredness');
+    if (hrvDown) signs.push('a less relaxed rhythm than usual');
+    if (tired) signs.push('often tired');
     if (signs.length) {
         // They raise the phase only together with repeated high-stress days.
-        reasons.push(phase === 'exhaustion' ? signs.join(' · ') : `worth watching: ${signs.join(', ')}`);
+        reasons.push(phase === 'exhaustion' ? signs.join(' · ') : `also: ${signs.join(', ')}`);
     }
 
     return { phase, ...b.phases[phase], days: recent.length, highDays, reason: reasons.join(' · ') };
@@ -213,22 +213,22 @@ function tipsFor(today, burnout) {
         tips.push(`You spent ${d.longestStretch} min in a row at the screen: try 25-minute blocks with a 5-minute break, and a long break every 4 blocks (Pomodoro).`);
     }
     if (d.lateMinutes > 0) {
-        tips.push(`${d.lateMinutes} min of screen time after ${h.lateHour}:00: in the evening, switch devices off before sleep and keep your phone out of the bedroom.`);
+        tips.push(`${d.lateMinutes} min of screen time after ${h.lateHour}:00: in the evening, switch devices off a little earlier and keep your phone out of the bedroom.`);
     }
     if (d.screenHours > h.screenTime.okHours) {
         tips.push(`${d.screenHours.toFixed(1)} h in front of the screen: set a time to switch off and periods of full disconnection.`);
     }
     if (isNum(today.components.physiology) && today.components.physiology >= 0.4) {
-        tips.push('Your body shows signs of activation: take a few minutes of slow, deep breathing (about 6 breaths a minute).');
+        tips.push('A fast-paced day: take a few minutes to breathe slowly (about 6 breaths a minute).');
     }
     if (isNum(d.negativeShare) && d.negativeShare >= 0.3) {
-        tips.push('Many tense minutes: mute non-essential notifications and handle messages and email at set times.');
+        tips.push('Many busy minutes: mute non-essential notifications and handle messages and email at set times.');
     }
     if (isNum(d.fatigueShare) && d.fatigueShare >= C.burnout.fatigueShare) {
-        tips.push('Signs of tiredness: take breaks away from the screen, ideally moving around.');
+        tips.push('You looked tired at times: take breaks away from the screen, ideally moving around.');
     }
     if (burnout?.phase === 'resistance' || burnout?.phase === 'exhaustion') {
-        tips.push('Stress has been coming back for several days. If the tiredness stays even on days off, talk to a professional.');
+        tips.push('Several busy days in a row: plan a lighter one, with some time away from screens.');
     }
     return tips;
 }
@@ -317,8 +317,8 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
         if (filled.length >= 2) {
             const worst = filled.reduce((a, b) => (b.value > a.value ? b : a));
             const best = filled.reduce((a, b) => (b.value < a.value ? b : a));
-            highlights.push(`Tensest moment: ${worst.label} (load ${worst.value}/100)`);
-            highlights.push(`Calmest moment: ${best.label} (load ${best.value}/100)`);
+            highlights.push(`Busiest moment: ${worst.label} (pace ${worst.value}/100)`);
+            highlights.push(`Calmest moment: ${best.label} (pace ${best.value}/100)`);
         }
         // Fatigue: first vs last quarter of the monitored minutes.
         if (plan.kind !== 'hour' && inPlan.length >= 40) {
@@ -330,13 +330,13 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
             if (isNum(first) && isNum(last)) {
                 const delta = last - first;
                 highlights.push(delta >= 10
-                    ? `Fatigue: the load rose from ${first} to ${last} between start and end.`
+                    ? `Your pace went up from ${first} to ${last} between start and end.`
                     : delta <= -10
-                        ? `The load fell from ${first} to ${last}: the tension eased along the way.`
-                        : `Steady load between start (${first}) and end (${last}).`);
+                        ? `Your pace went down from ${first} to ${last}: you slowed down along the way.`
+                        : `Steady pace between start (${first}) and end (${last}).`);
             }
             if (isNum(fatigueFirst) && isNum(fatigueLast) && fatigueLast - fatigueFirst >= 0.15) {
-                highlights.push('Signs of tiredness rising towards the end.');
+                highlights.push('You looked more tired towards the end.');
             }
         }
     } else {
@@ -359,8 +359,8 @@ function buildPlanReport(minutes, plan, now = Date.now()) {
         if (scored.length >= 2) {
             const worst = scored.reduce((a, b) => (b.score > a.score ? b : a));
             const best = scored.reduce((a, b) => (b.score < a.score ? b : a));
-            highlights.push(`Most stressful day: ${shortDay(worst.day)} (${worst.score})`);
-            highlights.push(`Best day: ${shortDay(best.day)} (${best.score})`);
+            highlights.push(`Busiest day: ${shortDay(worst.day)} (${worst.score})`);
+            highlights.push(`Lightest day: ${shortDay(best.day)} (${best.score})`);
         }
         burnout = burnoutRisk([...scored].reverse(), base);
     }
