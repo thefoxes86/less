@@ -87,14 +87,15 @@ module.exports = {
         weights: { physiology: 0.45, emotions: 0.25, habits: 0.30 },
         minMinutes: 15,           // fewer monitored minutes → no score for the day
         levels: [                 // first level whose `max` is >= score
-            { max: 30,  id: 'low',      label: 'Low',      color: 'var(--ui-stress-low)' },
-            { max: 50,  id: 'moderate', label: 'Moderate',   color: 'var(--ui-stress-moderate)' },
-            { max: 70,  id: 'high',     label: 'High',       color: 'var(--ui-stress-high)' },
-            { max: 100, id: 'veryHigh', label: 'Very high', color: 'var(--ui-stress-severe)' },
+            { max: 30,  id: 'low',      label: 'Easy',     color: 'var(--ui-stress-low)' },
+            { max: 50,  id: 'moderate', label: 'Steady',     color: 'var(--ui-stress-moderate)' },
+            { max: 70,  id: 'high',     label: 'Busy',       color: 'var(--ui-stress-high)' },
+            { max: 100, id: 'veryHigh', label: 'Very busy', color: 'var(--ui-stress-severe)' },
         ],
         highDay: 50,              // a day at/above this counts as a high-stress day
     },
 
+    // Shown as "Weekly rhythm": the internal names never reach the interface.
     // --- Burnout risk (multi-day) --------------------------------------------
     // Stress → distress → burnout: what matters is persistence, not one bad day.
     burnout: {
@@ -105,10 +106,10 @@ module.exports = {
         hrvDrop: 0.15,            // …or RMSSD down 15 % vs personal baseline
         fatigueShare: 0.25,       // …or ≥25 % of minutes in fatigue states
         phases: {
-            none:       { label: 'No signs',        risk: 'Low',      color: 'var(--ui-stress-low)' },
-            alarm:      { label: 'Alarm',           risk: 'Low',      color: 'var(--ui-stress-moderate)' },
-            resistance: { label: 'Resistance',      risk: 'Medium',   color: 'var(--ui-stress-high)' },
-            exhaustion: { label: 'Exhaustion',      risk: 'High',     color: 'var(--ui-stress-severe)' },
+            none:       { label: 'Balanced',          color: 'var(--ui-stress-low)' },
+            alarm:      { label: 'Some busy days',    color: 'var(--ui-stress-moderate)' },
+            resistance: { label: 'A busy stretch',    color: 'var(--ui-stress-high)' },
+            exhaustion: { label: 'Time to slow down', color: 'var(--ui-stress-severe)' },
         },
     },
 };

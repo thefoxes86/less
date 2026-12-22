@@ -2,7 +2,9 @@
 //
 // Local SQLite store for the monitoring history, using the SQLite built into
 // Electron's Node (node:sqlite), so there's nothing to install or rebuild.
-// The file lives in the app's userData folder (heartbeat.db).
+// The file lives in the app's userData folder (heartbeat.db), but only if the
+// user chose to keep the history (consent.js). Otherwise the same database is
+// kept in memory: reports work, and everything is gone when the app closes.
 //
 // What is stored: one row per monitored MINUTE with averaged vitals and the
 // dominant emotional state. No video frames, no images.
@@ -23,6 +25,7 @@ const DB_FILE = 'heartbeat.db';
 
 let db = null;
 let stmts = null;
+let persistent = false;   // true: heartbeat.db, false: memory only
 
 // Folders the app used before it was renamed LESS (dev run, packaged build).
 // The history found there is copied over once, so the rename loses nothing.
@@ -47,11 +50,42 @@ function adoptOldHistory(file) {
     }
 }
 
+const dbFile = () => path.join(app.getPath('userData'), DB_FILE);
+
+// Every place the history can be, including the copies left by the old names.
+const historyFiles = () => [
+    dbFile(),
+    ...OLD_APP_DIRS.map((dir) => path.join(app.getPath('appData'), dir, DB_FILE)),
+];
+
+// Switches between disk and memory. What was in memory is dropped.
+function setPersistent(on) {
+    if (persistent === !!on) return;
+    close();
+    persistent = !!on;
+}
+
+function hasSavedHistory() {
+    return historyFiles().some((f) => fs.existsSync(f));
+}
+
+// Deletes every recorded minute, session and plan, on disk and in memory.
+// The old copies go too, or adoptOldHistory would bring them back.
+function deleteHistory() {
+    close();
+    for (const file of historyFiles()) {
+        for (const suffix of ['', '-wal', '-shm']) fs.rmSync(file + suffix, { force: true });
+    }
+}
+
 function open() {
     if (db) return db;
-    const file = path.join(app.getPath('userData'), DB_FILE);
-    adoptOldHistory(file);
-    db = new DatabaseSync(file);
+    if (persistent) {
+        adoptOldHistory(dbFile());
+        db = new DatabaseSync(dbFile());
+    } else {
+        db = new DatabaseSync(':memory:');
+    }
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     migrate();
     prepare();
@@ -319,12 +353,14 @@ function planHistory(limit = 50) {
 function close() {
     if (db) db.close();
     db = null;
+    stmts = null;
 }
 
 function registerIpc(ipcMain) {
     const handlers = {
         startSession, endSession, saveMinute, summary, report,
         startPlan, activePlan, endPlan, planReport, planHistory,
+        hasSavedHistory, deleteHistory,
     };
     for (const [name, fn] of Object.entries(handlers)) {
         ipcMain.handle(`db:${name}`, async (_event, ...args) => {
@@ -338,4 +374,4 @@ function registerIpc(ipcMain) {
     }
 }
 
-module.exports = { registerIpc, close, localDay };
+module.exports = { registerIpc, setPersistent, close, localDay };

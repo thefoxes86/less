@@ -139,7 +139,7 @@ function drawLive() {
         empty: 'The chart starts when the measurement starts.',
         title,
     });
-    draw($('live-pulse'), live.pulse, 'bpm', 'Heart rate over the last 2 minutes');
+    draw($('live-pulse'), live.pulse, 'bpm', 'Heartbeat over the last 2 minutes');
     draw($('live-breath'), live.breath, '/min', 'Breathing over the last 2 minutes');
 }
 
@@ -155,9 +155,12 @@ let activeStream = null;
 // Stop + destroy + rebuild is the path to apply changes.
 let sdk = null;
 
+const ARTERIAL_PRESSURE_TRACE = 16;   // MetricType code (SDK constants.js)
+
 function readRequestedMetrics() {
     const codes = [...breathingMetrics];
-    if (els.cardioToggle.checked) codes.push(...cardioMetrics);
+    // Without the arterial pressure trace: LESS doesn't use it, so it doesn't ask for it.
+    if (els.cardioToggle.checked) codes.push(...cardioMetrics.filter((c) => c !== ARTERIAL_PRESSURE_TRACE));
     if (els.faceToggle.checked)   codes.push(...faceMetrics);
     return codes;
 }
@@ -208,9 +211,8 @@ function updateEmotion(metrics) {
 
     const { state, ranking, snapshot: s } = emotionClassifier.classify();
     els.emotionDetails.textContent =
-        `HR ${fmt(s.pulseRate)} bpm · Resp ${fmt(s.breathingRate)}/min · ` +
-        `RMSSD ${fmt(s.hrvRmssd)} ms · SDNN ${fmt(s.hrvSdnn)} ms · ` +
-        `Stress ${fmt(s.stressIndex)} · Blink ${fmt(s.blinkRate)}/min · ` +
+        `Heartbeat ${fmt(s.pulseRate)} bpm · Breathing ${fmt(s.breathingRate)}/min · ` +
+        `Blinks ${fmt(s.blinkRate)}/min · ` +
         `Talking ${s.talking == null ? '—' : Math.round(s.talking * 100) + '%'}`;
 
     if (!state) {
@@ -222,7 +224,7 @@ function updateEmotion(metrics) {
     els.emotionLabel.textContent = state.label;
     els.emotionCard.style.setProperty('--level', state.color);
     els.emotionScore.textContent = state.fallback
-        ? `no clear state (${Math.round(state.score * 100)}%)`
+        ? `no clear mood (${Math.round(state.score * 100)}%)`
         : `${Math.round(state.score * 100)}%`;
     els.emotionAlts.textContent = 'Next: ' + ranking
         .filter((r) => r.id !== state.id)
@@ -513,15 +515,15 @@ async function refreshHistory() {
     if (t.score != null) {
         els.wbScore.textContent = t.score;
         els.wbScore.style.setProperty('--level', t.level.color);
-        els.wbLevel.textContent = `Today's digital stress: ${t.level.label}`;
+        els.wbLevel.textContent = `Today's pace: ${t.level.label}`;
     } else {
         els.wbScore.textContent = '—';
         els.wbScore.style.setProperty('--level', '');
-        els.wbLevel.textContent = "Today's digital stress";
+        els.wbLevel.textContent = "Today's pace";
     }
     els.wbTodaySub.textContent = t.minutes
-        ? `${formatMinutes(t.minutes)} monitored · ${d.stressedMinutes} min under stress · ` +
-          `${d.breaks} breaks · HR ${fmt(d.pulseRate)} · RMSSD ${fmt(d.hrvRmssd)} ms`
+        ? `${formatMinutes(t.minutes)} measured · ${d.stressedMinutes} busy min · ` +
+          `${d.breaks} breaks · heartbeat ${fmt(d.pulseRate)} bpm`
         : 'No data recorded today.';
 
     for (const [key, el] of Object.entries(els.wbBars)) {
@@ -537,7 +539,7 @@ async function refreshHistory() {
         : 'No data recorded.';
 
     const b = r.burnout;
-    els.wbBurnout.textContent = b.phase ? `${b.label} · ${b.risk.toLowerCase()} risk — ${b.reason}` : `${b.label}. ${b.reason}`;
+    els.wbBurnout.textContent = b.phase ? `${b.label} — ${b.reason}` : `${b.label}. ${b.reason}`;
     els.wbBurnout.style.setProperty('--level', b.color || '');
 
     const days = r.days.slice(0, WB_DAYS_SHOWN).reverse();
@@ -556,8 +558,8 @@ async function refreshHistory() {
     }));
 
     els.wbNote.textContent = (r.calibrating
-        ? `Calibration: learning your resting values (${r.baseline.minutes} min recorded on previous days). Until then, average values are used. `
-        : '') + 'A wellbeing indicator, not a medical assessment.';
+        ? `Still learning your usual rhythm (${r.baseline.minutes} min recorded on previous days). Until then, average values are used. `
+        : '') + 'A guide to your habits at the computer, not a measure of your health.';
 
     coachUI.setBaseline(r.baseline);
     renderToday(r);
@@ -579,7 +581,7 @@ function renderToday(r) {
     $('today-line').textContent = !t.minutes
         ? 'No measurements today: choose a plan above.'
         : t.level
-            ? `You measured ${formatMinutes(t.minutes)} today: ${t.level.label.toLowerCase()} stress.`
+            ? `You measured ${formatMinutes(t.minutes)} today: ${t.level.label.toLowerCase()} pace.`
             : `You measured ${formatMinutes(t.minutes)} today: the score needs at least ${STRESS_CONFIG.score.minMinutes} minutes.`;
     const score = $('today-score');
     score.textContent = t.score ?? '—';
@@ -613,11 +615,11 @@ function renderToday(r) {
             color: rep?.level?.color,
             highlight: i === 0,
             tip: rep?.score != null
-                ? [`${rep.score} · ${rep.level.label.toLowerCase()} stress`, `${date} · ${formatMinutes(rep.minutes)}`]
+                ? [`${rep.score} · ${rep.level.label.toLowerCase()} pace`, `${date} · ${formatMinutes(rep.minutes)}`]
                 : ['No score', rep?.minutes ? `${date} · only ${formatMinutes(rep.minutes)}` : date],
         });
     }
-    columnChart($('week-chart'), items, { max: 100, height: 130, title: 'Digital stress over the last 7 days' });
+    columnChart($('week-chart'), items, { max: 100, height: 130, title: 'Your pace over the last 7 days' });
 
     // One tip per day, from the ones computed on your data.
     const tips = r.tips.length ? r.tips : ['Every hour, take a few minutes away from the screen.'];
@@ -632,12 +634,10 @@ function renderCalibration(r) {
     const done = Math.min(need, b.minutes);
     $('calib-progress').style.width = `${b.personal ? 100 : Math.round((done / need) * 100)}%`;
     $('calib-text').textContent = b.personal
-        ? `Done: these are your resting values, calculated over the last ${STRESS_CONFIG.baseline.historyDays} days. Every measurement is compared with them.`
+        ? `Done: this is your usual rhythm, calculated over the last ${STRESS_CONFIG.baseline.historyDays} days. Every session is compared with it.`
         : `In progress: ${done} of ${need} minutes measured on previous days. Until then, the app uses the average values below.`;
     $('calib-pulse').textContent = `${fmt(b.pulseRate)} bpm`;
     $('calib-breath').textContent = `${fmt(b.breathingRate)} /min`;
-    $('calib-hrv').textContent = `${fmt(b.hrvRmssd)} ms`;
-    $('calib-stress').textContent = fmt(b.stressIndex);
 }
 
 let emotionRange = 'today';
@@ -659,7 +659,7 @@ function renderEmotions() {
     if (!list.length) {
         const li = document.createElement('li');
         li.className = 'result-empty';
-        li.textContent = emotionRange === 'today' ? 'No emotional state recorded today.' : 'No emotional state recorded yet.';
+        li.textContent = emotionRange === 'today' ? 'No mood recorded today.' : 'No mood recorded yet.';
         ul.replaceChildren(li);
         return;
     }
@@ -702,6 +702,8 @@ function buildSdk() {
         // Leave accumulated output disabled: the renderer consumes the
         // windowed `metrics` events directly.
         enableAccumulatedOutput: false,
+        // On by default in the SDK. Off here, as the consent screen says.
+        enableTelemetry: false,
     });
 
     sdk.on('processingStatus', (status) => {
@@ -738,6 +740,8 @@ function buildSdk() {
             stopQualityTracking();
             stopPresence();
             window.appShell.setMonitoring(false);
+            // Nothing is being measured any more: don't leave the camera on.
+            closeCamera();
             window.appShell.showWindow();
         } else if (status === ProcessingStatus.kIdle || status === ProcessingStatus.kUninitialized) {
             // Start re-enables on idle so the user can re-arm without
@@ -793,6 +797,7 @@ function buildSdk() {
     // automatically across sessions.
     sdk.on('streamAvailable', (stream) => {
         activeStream = stream;
+        updateCameraIndicator();
         els.preview.srcObject = stream;
         // Electron's autoplay policy doesn't always honor `<video autoplay>`
         // when srcObject is assigned after page load — kick playback
@@ -807,7 +812,174 @@ function setTogglesEnabled(enabled) {
     els.faceToggle.disabled = !enabled;
 }
 
+// Consent --------------------------------------------------------------------
+// The choices live in the main process (consent.js), which also refuses the
+// camera without consent. Everything that turns the camera on calls
+// requireConsent() first: it shows the consent screen when needed.
+const cs = {
+    screen: $('consent-screen'), title: $('consent-title'), error: $('consent-error'),
+    historyRow: $('consent-history-row'), history: $('consent-history'),
+    agree: $('consent-agree'), decline: $('consent-decline'),
+    status: $('consent-status'), toggle: $('consent-toggle'),
+    historyPref: $('history-pref'), historyInfo: $('history-info'), historyDelete: $('history-delete'),
+};
+let consent = { camera: false, history: false, givenAt: null };
+let consentRequest = null;   // { promise, resolve, focus } while the screen is open
+
+function requireConsent() {
+    if (consent.camera) return Promise.resolve(true);
+    if (consentRequest) return consentRequest.promise;
+    const request = { focus: document.activeElement };
+    request.promise = new Promise((resolve) => { request.resolve = resolve; });
+    consentRequest = request;
+    cs.history.checked = consent.history;
+    // Changing it would drop the open session: then only from the settings.
+    cs.historyRow.hidden = !!plan;
+    cs.error.hidden = true;
+    setBehindConsentInert(true);
+    cs.screen.hidden = false;
+    cs.screen.scrollTop = 0;
+    cs.title.focus({ preventScroll: true });
+    return request.promise;
+}
+
+// Keyboard and screen readers stay on the consent screen while it is open.
+function setBehindConsentInert(on) {
+    for (const el of document.querySelectorAll('.sidebar, .content, .overlay:not(.consent-screen)')) el.inert = on;
+}
+
+async function answerConsent(agreed) {
+    if (!consentRequest) return;
+    cs.agree.disabled = cs.decline.disabled = true;
+    const hadHistory = consent.history;
+    try {
+        if (agreed) {
+            consent = await window.consent.set({
+                camera: true,
+                ...(cs.historyRow.hidden ? {} : { history: cs.history.checked }),
+            });
+            if (consent.history !== hadHistory) await reloadStore();
+        }
+    } catch (err) {
+        cs.error.textContent = `Your choice could not be saved, so the camera stays off: ${err.message}`;
+        cs.error.hidden = false;
+        return;
+    } finally {
+        cs.agree.disabled = cs.decline.disabled = false;
+    }
+    const request = consentRequest;
+    consentRequest = null;
+    cs.screen.hidden = true;
+    setBehindConsentInert(false);
+    request.focus?.focus?.();
+    renderDataSettings();
+    request.resolve(agreed);
+}
+cs.agree.addEventListener('click', () => answerConsent(true));
+cs.decline.addEventListener('click', () => answerConsent(false));
+
+// "Your data" in What to measure.
+async function renderDataSettings() {
+    cs.status.textContent = consent.camera
+        ? `Given${consent.givenAt ? ` on ${formatDateTime(consent.givenAt)}` : ''}. LESS uses the camera only while you measure or try it.`
+        : 'Not given: the camera stays off.';
+    cs.toggle.textContent = consent.camera ? 'Withdraw consent' : 'Review and agree';
+    cs.historyPref.checked = consent.history;
+    try {
+        const saved = await window.store.hasSavedHistory();
+        cs.historyInfo.textContent = saved
+            ? 'There is a history saved on this computer.'
+            : 'Nothing is saved on this computer.';
+    } catch (err) {
+        cs.historyInfo.textContent = `Could not check the history: ${err.message}`;
+    }
+}
+
+async function withdrawConsent() {
+    // Camera off first, then the rest: stopping the SDK can take a while.
+    stopCameraTest();
+    closeCamera();
+    const stopping = stopMeasurement();
+    try {
+        consent = await window.consent.set({ camera: false });
+    } catch (err) {
+        // The main process already refuses the camera for this run.
+        consent = { ...consent, camera: false, givenAt: null };
+        alert(`The camera is off, but your choice could not be saved, so LESS may not remember it next time: ${err.message}`);
+    }
+    renderDataSettings();
+    await stopping;
+}
+cs.toggle.addEventListener('click', () => {
+    if (consent.camera) withdrawConsent();
+    else requireConsent();
+});
+
+// The open session belongs to the current history (disk or memory): close it
+// before that history is changed or deleted.
+async function closeSession() {
+    clearInterval(planTimer);
+    planTimer = null;
+    await stopMeasurement();
+    if (plan) await window.store.endPlan(plan.id);
+    plan = null;
+}
+
+// Reads everything again after the history was switched or deleted.
+async function reloadStore() {
+    pl.results.hidden = true;
+    await refreshHistory();
+    await initPlans();
+}
+
+cs.historyPref.addEventListener('change', async () => {
+    const on = cs.historyPref.checked;
+    const lost = on ? 'Results not saved so far will be lost.' : 'What is already saved stays on this computer until you delete it.';
+    if ((plan || (on && resultsAll.length)) && !confirm(`${plan ? 'This ends the current session. ' : ''}${lost} Continue?`)) {
+        cs.historyPref.checked = !on;
+        return;
+    }
+    cs.historyPref.disabled = true;
+    try {
+        await closeSession();
+        consent = await window.consent.set({ history: on });
+    } catch (err) {
+        // Show what the main process is really doing.
+        consent = await window.consent.get().catch(() => consent);
+        alert(`Could not change the history setting: ${err.message}`);
+    }
+    await reloadStore();
+    cs.historyPref.disabled = false;
+    renderDataSettings();
+});
+
+cs.historyDelete.addEventListener('click', async () => {
+    if (!confirm(`Delete all your sessions, results and averages from this computer? ${plan ? 'This also ends the current session. ' : ''}It cannot be undone.`)) return;
+    cs.historyDelete.disabled = true;
+    let failed = null;
+    try {
+        await closeSession();
+        await window.store.deleteHistory();
+    } catch (err) {
+        failed = err;
+        alert(`Could not delete the history: ${err.message}`);
+    }
+    await reloadStore();
+    await renderDataSettings();
+    if (!failed) cs.historyInfo.textContent = 'History deleted.';
+    cs.historyDelete.disabled = false;
+});
+
 // Camera ---------------------------------------------------------------------
+// "Camera on" + Stop in the top bar, on every page, whenever a camera is open.
+function updateCameraIndicator() {
+    $('camera-on').hidden = !activeStream && !cam.stream;
+}
+$('camera-stop').addEventListener('click', () => {
+    stopCameraTest();
+    if (activeStream) stopMeasurement();
+});
+
 // We open the camera ourselves instead of letting the SDK do it, for two
 // reasons:
 //  1. Once the graph is Running, the SDK locks exposure / white balance /
@@ -845,9 +1017,14 @@ async function cameraConstraints() {
     };
 }
 
-async function openCamera() {
+// isCurrent: false once Stop was pressed while the camera was opening.
+async function openCamera(isCurrent) {
     stopCameraTest();   // the measurement needs the camera
     const stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints());
+    if (!isCurrent()) {
+        stream.getTracks().forEach((t) => t.stop());
+        return null;
+    }
 
     const track = stream.getVideoTracks()[0];
     console.log(`[sample] camera: ${track.label}`);
@@ -868,6 +1045,7 @@ async function openCamera() {
 
     // Show the preview while auto-exposure converges.
     activeStream = stream;
+    updateCameraIndicator();
     els.preview.srcObject = stream;
     els.preview.play().catch(() => {});
     await new Promise((r) => setTimeout(r, CAMERA_WARMUP_MS));
@@ -878,6 +1056,7 @@ function closeCamera() {
     if (activeStream) activeStream.getTracks().forEach((t) => t.stop());
     activeStream = null;
     els.preview.srcObject = null;
+    updateCameraIndicator();
 }
 
 // Camera test (Settings): framing and light, before measuring.
@@ -886,6 +1065,7 @@ const cam = { btn: $('cam-test'), video: $('cam-video'), empty: $('cam-empty'), 
 function stopCameraTest() {
     if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
     cam.stream = null;
+    updateCameraIndicator();
     cam.video.srcObject = null;
     cam.empty.hidden = false;
     cam.empty.textContent = 'Turn on the camera to check the light and framing before you start.';
@@ -899,9 +1079,20 @@ async function toggleCameraTest() {
         cam.empty.textContent = 'The camera is already in use by the measurement: see the preview in Measure.';
         return;
     }
+    if (!(await requireConsent())) {
+        cam.empty.textContent = 'The camera stays off: you have not given your consent.';
+        return;
+    }
     cam.btn.disabled = true;
     try {
-        cam.stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints());
+        const stream = await navigator.mediaDevices.getUserMedia(await cameraConstraints());
+        // Consent withdrawn or page left while the camera was opening.
+        if (!consent.camera || document.body.dataset.view !== 'settings') {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+        }
+        cam.stream = stream;
+        updateCameraIndicator();
         cam.video.srcObject = cam.stream;
         cam.video.play().catch(() => {});
         cam.empty.hidden = true;
@@ -916,7 +1107,16 @@ async function toggleCameraTest() {
 cam.btn.addEventListener('click', toggleCameraTest);
 
 // UI handlers ----------------------------------------------------------------
+let measureRun = 0;   // changes on every start and stop: a start overtaken by a stop gives up
+
 async function startMeasurement() {
+    if (!(await requireConsent())) {
+        els.validation.textContent = 'The camera stays off: you have not given your consent. Press ▶ to review it.';
+        els.validation.className = 'hint';
+        return;
+    }
+    const run = ++measureRun;
+    const isCurrent = () => run === measureRun;
     els.btnStart.disabled = true;
     els.errorBanner.hidden = true;
     setTogglesEnabled(false);
@@ -928,14 +1128,18 @@ async function startMeasurement() {
         // Open the RGB camera ourselves with auto-exposure restored (see
         // openCamera) and hand it to the SDK. Since the stream is ours, the
         // SDK won't release it — closeCamera() does that on Stop / Reset.
-        const stream = await openCamera();
+        const stream = await openCamera(isCurrent);
+        if (!isCurrent()) return;
         sdk.useMediaStream(stream);
         await sdk.start();
+        if (!isCurrent()) return;
         await startRecording();
+        if (!isCurrent()) { await stopRecording(); return; }
         window.appShell.setMonitoring(true);
         startQualityTracking();
         coachUI.start();
     } catch (err) {
+        if (!isCurrent()) return;   // stopMeasurement has cleaned up
         closeCamera();
         els.errorBanner.hidden = false;
         els.errorCode.textContent = err.code ?? 'JS';
@@ -947,14 +1151,15 @@ async function startMeasurement() {
 }
 
 async function stopMeasurement() {
+    measureRun++;
     els.btnStop.disabled = true;
     await stopRecording();
+    // We own the stream, so release the camera here, before the SDK shuts
+    // down: that can take a while. The next Start reopens it.
+    closeCamera();
     try { if (sdk) await sdk.stop(); } catch (err) {
         console.error('stop() failed:', err);
     }
-    // We own the stream, so release the camera here. The next Start
-    // reopens it.
-    closeCamera();
     // Destroy the SDK so the next Start picks up any toggle changes —
     // requestedMetrics is fixed at construction time.
     if (sdk) {
@@ -1068,6 +1273,7 @@ function setView(name) {
     document.body.dataset.view = name;   // moves the background (styles.css)
     hideTip();
     if (name !== 'settings') stopCameraTest();
+    else renderDataSettings();
     for (const v of views) v.hidden = v.dataset.view !== name;
     for (const item of menu.querySelectorAll('.menu-item')) {
         if (item.dataset.view === name) item.setAttribute('aria-current', 'page');
@@ -1202,6 +1408,7 @@ function startPlanTimer() {
 }
 
 async function choosePlan(kind) {
+    if (!(await requireConsent())) return;
     if (plan && !confirm('A session is already running. End it and start a new one?')) return;
     try {
         if (sessionId !== null || isRecording()) await stopMeasurement();
@@ -1265,8 +1472,8 @@ function resultItem(r, avg) {
     title.textContent = `${r.title} · ${r.label}`;
     const meta = document.createElement('div');
     meta.className = 'result-meta';
-    meta.textContent = `${formatDateTime(r.from)} → ${formatDateTime(r.to)} · ${formatMinutes(r.minutes)} monitored` +
-        (r.level ? ` · ${r.level.label.toLowerCase()} stress` : '');
+    meta.textContent = `${formatDateTime(r.from)} → ${formatDateTime(r.to)} · ${formatMinutes(r.minutes)} measured` +
+        (r.level ? ` · ${r.level.label.toLowerCase()} pace` : '');
     text.append(title, meta);
     btn.append(score, text);
     if (avg != null && r.score != null) {
@@ -1308,7 +1515,7 @@ function renderResults() {
         y: r.score,
         id: r.id,
         color: r.level?.color,
-        tip: [r.score == null ? 'No score' : `${r.score} · ${r.level.label.toLowerCase()} stress`, `${r.title} · ${formatDateTime(r.to)}`],
+        tip: [r.score == null ? 'No score' : `${r.score} · ${r.level.label.toLowerCase()} pace`, `${r.title} · ${formatDateTime(r.to)}`],
     }));
     const scored = points.filter((p) => p.y != null);
     lineChart($('results-chart'), points, {
@@ -1322,7 +1529,7 @@ function renderResults() {
             ...(scored.length > 1 ? [{ x: scored.at(-1).x, label: shortDate(scored.at(-1).x), anchor: 'end' }] : []),
         ] : [],
         empty: 'No session with a score to show.',
-        title: `Stress score of the${name} sessions`,
+        title: `Pace of the${name} sessions`,
         onPick: (p) => openResult(p.id),
     });
 
@@ -1369,7 +1576,7 @@ function exportResults() {
         const s = v == null ? '' : String(v);
         return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
-    const rows = [['Plan', 'Duration', 'Start', 'End', 'Minutes monitored', 'Stress score', 'Level', 'Difference from average']];
+    const rows = [['Plan', 'Duration', 'Start', 'End', 'Minutes measured', 'Pace score', 'Level', 'Difference from average']];
     for (const r of list) {
         rows.push([r.title, r.label, formatDateTime(r.from), formatDateTime(r.to), r.minutes, r.score,
             r.level?.label, r.score != null && avg != null ? r.score - avg : null]);
@@ -1408,25 +1615,25 @@ function showResults(r) {
     if (!r) return;
     const s = r.summary, d = s.details, p = r.plan;
     res.title.textContent = `${p.title} · ${p.label}${p.ended_at == null ? ' (partial)' : ''}`;
-    res.period.textContent = `From ${formatDateTime(p.from)} to ${formatDateTime(p.to)} · ${formatMinutes(s.minutes)} monitored`;
+    res.period.textContent = `From ${formatDateTime(p.from)} to ${formatDateTime(p.to)} · ${formatMinutes(s.minutes)} measured`;
     if (s.score != null) {
         res.score.textContent = s.score;
         res.score.style.setProperty('--level', s.level.color);
-        res.level.textContent = `Digital stress: ${s.level.label}`;
+        res.level.textContent = `Pace: ${s.level.label}`;
     } else {
         res.score.textContent = '—';
         res.score.style.setProperty('--level', '');
-        res.level.textContent = `Not enough data: at least ${STRESS_CONFIG.score.minMinutes} monitored minutes are needed.`;
+        res.level.textContent = `Not enough data: at least ${STRESS_CONFIG.score.minMinutes} measured minutes are needed.`;
     }
     res.stats.textContent = s.minutes
-        ? `${d.stressedMinutes} min under stress · ${d.breaks} breaks · longest stretch ${d.longestStretch} min · ` +
-          `HR ${fmt(d.pulseRate)} bpm · Resp ${fmt(d.breathingRate)}/min · RMSSD ${fmt(d.hrvRmssd)} ms`
+        ? `${d.stressedMinutes} busy min · ${d.breaks} breaks · longest stretch ${d.longestStretch} min · ` +
+          `heartbeat ${fmt(d.pulseRate)} bpm · breathing ${fmt(d.breathingRate)}/min`
         : '';
     fillBars(res.bars, s.components);
 
     res.timelineLabel.textContent = r.timelineKind === 'load'
-        ? `Physical load (heart rate, breathing, HRV) every ${r.timelineUnit}`
-        : 'Stress score day by day';
+        ? `Your pace (heartbeat and breathing) every ${r.timelineUnit}`
+        : 'Your pace day by day';
     const every = Math.ceil(r.timeline.length / 12); // keep labels readable
     res.timeline.replaceChildren(...r.timeline.map((b, i) => {
         const col = document.createElement('div');
@@ -1450,14 +1657,14 @@ function showResults(r) {
     res.burnoutRow.hidden = !r.burnout;
     if (r.burnout) {
         const b = r.burnout;
-        res.burnout.textContent = b.phase ? `${b.label} · ${b.risk.toLowerCase()} risk — ${b.reason}` : `${b.label}. ${b.reason}`;
+        res.burnout.textContent = b.phase ? `${b.label} — ${b.reason}` : `${b.label}. ${b.reason}`;
         res.burnout.style.setProperty('--level', b.color || '');
     }
     res.tipsSection.hidden = !r.tips.length;
     fillList(res.tips, r.tips);
     res.note.textContent = (r.calibrating
-        ? 'Calibration in progress: with little data from previous days, values are compared with general averages. '
-        : '') + 'A wellbeing indicator, not a medical assessment.';
+        ? 'Still learning your usual rhythm: with little data from previous days, values are compared with general averages. '
+        : '') + 'A guide to your habits at the computer, not a measure of your health.';
     pl.results.hidden = false;
 }
 
@@ -1512,8 +1719,19 @@ menu.addEventListener('click', (e) => {
     if (item) setView(item.dataset.view);
 });
 
-refreshHistory();
-initPlans();
+async function init() {
+    try {
+        consent = await window.consent.get();
+    } catch (err) {
+        console.error('[consent] load failed, camera stays off:', err);
+    }
+    renderDataSettings();
+    refreshHistory();
+    await initPlans();
+    // First launch, or consent not given: ask before anything else.
+    requireConsent();
+}
+init();
 
 // Tray menu → "Stop monitoring".
 window.appShell.onStopRequested(() => {

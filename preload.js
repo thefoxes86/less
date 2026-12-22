@@ -19,6 +19,12 @@ async function call(channel, ...args) {
     throw new Error(res.error);
 }
 
+// The user's choices about camera and history (consent.js, main process).
+contextBridge.exposeInMainWorld('consent', {
+    get: () => call('consent:get'),
+    set: (change) => call('consent:set', change),
+});
+
 contextBridge.exposeInMainWorld('store', {
     startSession: () => call('db:startSession'),
     endSession:   (id) => call('db:endSession', Number(id)),
@@ -30,6 +36,8 @@ contextBridge.exposeInMainWorld('store', {
     endPlan:      (id) => call('db:endPlan', Number(id)),
     planReport:   (id) => call('db:planReport', id == null ? null : Number(id)),
     planHistory:  (limit) => call('db:planHistory', Number(limit)),
+    hasSavedHistory: () => call('db:hasSavedHistory'),
+    deleteHistory:   () => call('db:deleteHistory'),
 });
 
 // Window / tray badge control (see main.js registerShellIpc).

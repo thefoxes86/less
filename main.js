@@ -9,8 +9,8 @@
 //   1. Spawn a BrowserWindow that hosts the renderer-side SDK.
 //   2. Wire the IPC channel that the renderer uses to talk to the
 //      main-process SDK (via bindSmartSpectraIpc).
-//   3. Auto-allow camera permission for the sample window so the user is
-//      prompted by the OS once (macOS) or implicitly (Windows / Linux).
+//   3. Grant the camera to the app's own page, only after the user agreed on
+//      the consent screen (consent.js).
 
 'use strict';
 
@@ -60,6 +60,7 @@ if (app.isPackaged && !process.env.SMARTSPECTRA_CAPI_PATH) {
 
 const { bindSmartSpectraIpc } = require('@smartspectra/node-sdk/main');
 const db = require('./db.js');
+const consent = require('./consent.js');
 
 // Verbose IPC logging + auto-opened DevTools are opt-in via the
 // `SMARTSPECTRA_DIAGNOSTICS=1` env var. A regular `npm start` launches
@@ -121,10 +122,10 @@ function setTrayImage() {
 function updateTray() {
     if (!tray) return;
     const status = monitoring && away
-        ? 'Recording paused · you are away'
+        ? 'Session paused · you are away (camera on)'
         : monitoring
-        ? `Monitoring on${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
-        : 'Monitoring paused';
+        ? `Session running · camera on${quality ? ' · ' + QUALITY_TEXT[quality] : ''}`
+        : 'No session running';
     setTrayImage();
     tray.setToolTip(`LESS — ${status}${monitoring && liveText ? '\n' + liveText : ''}`);
     tray.setContextMenu(Menu.buildFromTemplate([
@@ -133,7 +134,7 @@ function updateTray() {
         { type: 'separator' },
         { label: 'Show / hide window', click: toggleWindow },
         {
-            label: 'Stop monitoring',
+            label: 'Stop session',
             enabled: monitoring,
             click: () => mainWindow()?.webContents.send('shell:stopRequested'),
         },
@@ -217,6 +218,25 @@ function registerShellIpc() {
     });
 }
 
+function registerConsentIpc() {
+    const reply = (fn) => async (_event, ...args) => {
+        try {
+            return { ok: true, data: fn(...args) };
+        } catch (err) {
+            console.error('[consent] failed:', err);
+            return { ok: false, error: err.message };
+        }
+    };
+    ipcMain.handle('consent:get', reply(() => consent.get()));
+    ipcMain.handle('consent:set', reply((change) => {
+        try {
+            return consent.set(change);
+        } finally {
+            db.setPersistent(consent.get().history);
+        }
+    }));
+}
+
 function createWindow() {
     const win = new BrowserWindow({
         width: 1100,
@@ -261,11 +281,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-    // Allow the renderer's `getUserMedia({ video: true })` call without an
-    // extra in-page prompt. The OS-level camera prompt (macOS) and
-    // indicator LED still fire normally. Grant ONLY the camera and ONLY to
-    // the bundled local page — deny everything else so a copied app that
-    // later loads remote content doesn't auto-grant the camera.
+    // Allow the renderer's `getUserMedia({ video: true })` call only once the
+    // user has agreed on the consent screen (consent.js). The OS-level camera
+    // prompt (macOS) and indicator LED still fire normally. Grant ONLY the
+    // camera and ONLY to the bundled local page — deny everything else.
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
         const url = (details && details.requestingUrl) || (wc && wc.getURL()) || '';
         // Electron's 'media' permission covers camera AND microphone. The
@@ -275,10 +294,16 @@ app.whenReady().then(() => {
         // copied sample a broader grant than it uses.
         const mediaTypes = (details && details.mediaTypes) || [];
         const cameraOnly = mediaTypes.length === 1 && mediaTypes[0] === 'video';
-        callback(permission === 'media' && cameraOnly && url.startsWith('file://'));
+        callback(permission === 'media' && cameraOnly && url.startsWith('file://') && consent.get().camera);
     });
+    // Same rule for the synchronous checks (e.g. the camera names in
+    // enumerateDevices), which Electron allows by default.
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, details) =>
+        permission === 'media' && details.mediaType !== 'audio' && origin.startsWith('file://') && consent.get().camera);
 
+    db.setPersistent(consent.get().history);
     db.registerIpc(ipcMain);
+    registerConsentIpc();
     registerShellIpc();
     createWindow();
     createTray();

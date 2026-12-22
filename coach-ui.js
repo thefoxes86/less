@@ -22,13 +22,13 @@ const DEFAULT_PREFS = { breathing: true, eyes: true, breaks: true, pulse: CONFIG
 const COPY = {
     breathing: {
         title: 'A minute to breathe?',
-        body: 'Your breathing and heart have been running faster than your resting values for a few minutes. One minute of slow breathing helps you reset.',
+        body: 'Your breathing and heart have been running faster than usual for a few minutes. A minute of slow breathing is a nice way to pause.',
         go: 'Start',
         later: 'Not now',
     },
     eyes: {
         title: 'Rest your eyes',
-        body: `You have been blinking less than usual for a while: it happens in front of a screen and dries the eyes. Look at something about 6 metres away for ${CONFIG.eyes.lookAwaySeconds} seconds.`,
+        body: `You have been blinking less than usual for a while: it happens to everyone in front of a screen. Look at something about 6 metres away for ${CONFIG.eyes.lookAwaySeconds} seconds.`,
         go: 'Start',
         later: 'Not now',
     },
@@ -40,7 +40,7 @@ const COPY = {
     },
     stretch: {
         title: 'Neck and shoulders',
-        body: 'Four slow moves, 15 seconds each, to loosen the tension that builds up at the desk. Move gently, never to the point of pain.',
+        body: 'Four slow moves, 15 seconds each, for a break from sitting still at the desk. Move gently, and stop if it feels uncomfortable.',
         go: 'Start',
         later: 'Not now',
     },
@@ -58,7 +58,7 @@ const COPY = {
     },
     water: {
         title: 'Drink some water',
-        body: 'Even mild dehydration makes it harder to concentrate and can bring on a headache. Have a glass of water now.',
+        body: 'It is easy to forget when you are busy. Keep a glass on the desk and have some water now.',
         go: 'Done',
         later: 'Not now',
     },
@@ -229,7 +229,7 @@ function createCoachUI({ ValidationCode }) {
         switch (kind) {
             case 'breathing':
                 return s.strain != null && s.strain >= CONFIG.breathing.enter
-                    ? `You look ${(s.level?.label || 'tense').toLowerCase()}` : null;
+                    ? `${s.level?.label || 'Busy'} pace` : null;
             case 'eyes':
                 return s.blinkRate != null && s.blinkRate <= CONFIG.eyes.lowBlinkRate
                     ? `${Math.round(s.blinkRate)} blinks/min` : null;
@@ -466,7 +466,7 @@ function createCoachUI({ ValidationCode }) {
         const endPulse = mean(d.pulses.filter((x) => x.t >= cutoff).map((x) => x.v)) ?? latest.pulse;
         const lines = [];
         if (d.startBreath != null && endBreath != null) lines.push(`Breathing ${Math.round(d.startBreath)} → ${Math.round(endBreath)} /min`);
-        if (d.startPulse != null && endPulse != null) lines.push(`heart rate ${Math.round(d.startPulse)} → ${Math.round(endPulse)} bpm`);
+        if (d.startPulse != null && endPulse != null) lines.push(`heartbeat ${Math.round(d.startPulse)} → ${Math.round(endPulse)} bpm`);
         dialog = { kind: 'breathing', stage: 'done' };
         ui.overlay.dataset.stage = 'done';
         ui.visual.hidden = true;

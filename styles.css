@@ -1286,3 +1286,30 @@ button:disabled { opacity: var(--ui-disabled-opacity); cursor: not-allowed; }
     color: var(--ui-text);
 }
 .coach-live { margin: 0; min-height: 1.4em; font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
+
+/* --- Consent, camera indicator, data controls ----------------------------------- */
+.consent-screen { z-index: 60; }        /* above every other dialog */
+.consent-card { max-width: 680px; }
+.consent-card h2:focus { outline: none; }
+.consent-list { display: flex; flex-direction: column; gap: var(--ui-space-3); margin: 0; font-size: var(--ui-text-sm); }
+.consent-list dt { font-weight: var(--ui-weight-semibold); }
+.consent-list dd { margin: 0; color: var(--ui-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.consent-card .toggle-help { margin-top: var(--ui-space-1); }
+.consent-error { margin: 0; color: var(--ui-error-text); }
+.camera-on {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    box-sizing: border-box;
+    height: calc(32px + 2 * var(--ui-space-1));
+    padding: 0 var(--ui-space-1) 0 var(--ui-space-3);
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-error-bg);
+    color: var(--ui-error-text);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-semibold);
+    white-space: nowrap;
+}
+.camera-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.data-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-4); }
+.data-row .btn-small { flex-shrink: 0; }

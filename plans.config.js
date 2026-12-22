@@ -19,16 +19,16 @@ const PLANS = {
     hour: {
         icon: 'i-fast',
         label: '1 hour',
-        title: 'Fast Check-up',
+        title: 'Quick Look',
         durationMs: HOUR,
         bucketMin: 10,
         mode: 'session',
-        description: 'A snapshot of how you are right now.',
+        description: 'A snapshot of your pace right now.',
         results: [
-            'Stress score for the session',
-            'Minutes under stress',
+            'Pace score for the session',
+            'Busy minutes',
             'Trend every 10 minutes',
-            'Tensest and calmest moment',
+            'Busiest and calmest moment',
         ],
     },
     halfDay: {
@@ -38,11 +38,11 @@ const PLANS = {
         durationMs: 4 * HOUR,
         bucketMin: 30,
         mode: 'session',
-        description: 'A block of work: breaks and fatigue.',
+        description: 'A block of work: breaks and pace.',
         results: [
-            'Stress score and trend every 30 minutes',
+            'Pace score and trend every 30 minutes',
             'Breaks taken and longest stretch without one',
-            'Fatigue: start of the session against the end',
+            'Pace: start of the session against the end',
         ],
     },
     day: {
@@ -56,7 +56,7 @@ const PLANS = {
         results: [
             'Score for the day and hour-by-hour trend',
             'Screen hours and evening use',
-            'Breaks and fatigue',
+            'Breaks and change of pace',
         ],
     },
     week: {
@@ -66,11 +66,11 @@ const PLANS = {
         durationMs: 7 * 24 * HOUR,
         bucketMin: 'day',
         mode: 'days',
-        description: 'Find out whether stress keeps coming back.',
+        description: 'Find out how your week at the computer goes.',
         results: [
             'Score for each day and weekly average',
-            'Best and worst day',
-            'Burnout risk (needs at least 3 days)',
+            'Lightest and busiest day',
+            'Weekly rhythm (needs at least 3 days)',
         ],
     },
     // No longer offered. Kept so that plans saved with it can still be
@@ -79,14 +79,14 @@ const PLANS = {
         icon: 'i-cross-pulse',
         hidden: true,
         label: 'Ongoing',
-        title: 'Continuous monitoring',
+        title: 'Always on',
         durationMs: null,
         bucketMin: 'day',
         mode: 'days',
-        description: 'Always on, results whenever you want.',
+        description: 'No end, results whenever you want.',
         results: [
             'Day-by-day trend and overall average',
-            'Up-to-date burnout risk',
+            'Up-to-date weekly rhythm',
             'Results available at any time',
         ],
     },

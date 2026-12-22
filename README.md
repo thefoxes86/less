@@ -21,7 +21,9 @@ own protobuf codegen.
 
 | File | Purpose |
 | --- | --- |
-| [main.js](main.js) | Main-process entry. Creates the `BrowserWindow`, wires the IPC channel, and auto-allows camera permission. |
+| [main.js](main.js) | Main-process entry. Creates the `BrowserWindow`, wires the IPC channel, and grants the camera only with consent. |
+| [consent.js](consent.js) | Camera consent and history choice, saved locally by the main process. |
+| [plans.config.js](plans.config.js), [stress.config.js](stress.config.js), [emotions.config.js](emotions.config.js) | Plans, pace score and moods: parameters and the names shown in the app. |
 | [index.html](index.html) | UI shell — camera preview, status badge, vitals cards, control buttons. |
 | [styles.css](styles.css) | Minimal dark-mode stylesheet. |
 | [renderer.js](renderer.js) | Renderer entry. Uses `SmartSpectraSDK` from `@smartspectra/node-sdk/renderer`, bundled into `dist/renderer.bundle.js` by esbuild. |
@@ -161,13 +163,59 @@ Authenticode-sign the DLLs bundled at `resources/smartspectra/`. They load via
 `SMARTSPECTRA_CAPI_PATH` (set by `main.js`) with adjacent-DLL search, so they
 stay together in that directory — no `PATH` plumbing needed.
 
+## Consent and Data Handling
+
+**Asking for consent.** At startup, until you have agreed, LESS shows a consent
+screen before the camera is ever used. It explains what is captured, why, what is
+saved and what is sent, with "I agree" and "I don't agree". Without consent every
+action that needs the camera (starting or resuming a plan, trying the camera)
+brings the screen back, and the camera stays off. The Electron main process
+enforces it too: it refuses the camera unless consent is on, and never grants the
+microphone ([consent.js](consent.js), [main.js](main.js)).
+
+**While the camera is on.** "Camera on" with a Stop button is shown on every page of
+the window; when the window is hidden, the heart in the system tray shows that
+monitoring is running and its menu can stop it. The camera also stays on during the
+automatic pause, to notice when you are back.
+
+**Withdrawing consent.** What to measure → Your data → Withdraw consent. The camera
+and any measurement stop immediately. History already saved stays until you delete it.
+
+**What is captured.** Webcam video of face and chest (no audio), from which the
+SmartSpectra SDK derives heartbeat and how its rhythm varies (including the SDK's index of
+that rhythm), breathing, blinking, talking and facial expression. LESS never saves images or video.
+
+**Storage and retention.** By default nothing measured is written to disk: results stay in
+memory and are gone when LESS closes. If you turn on "Keep a history on this
+computer" (off by default), LESS saves one row of averages per minute, plus the times
+of sessions and plans, in an unencrypted SQLite file, `heartbeat.db`, in the app's
+user-data folder (`~/.config/LESS` on Linux, `~/Library/Application Support/LESS` on
+macOS, `%APPDATA%\LESS` on Windows). It has no expiry. Your choices are kept in
+`consent.json` in the same folder; the theme and reminder settings are also local.
+
+**Deletion.** What to measure → Your data → Delete history removes the whole
+database, including copies left by earlier versions of the app. Turning the history
+off stops saving but keeps what is already there. CSV files you exported are yours to
+delete.
+
+**Sharing and third parties.** LESS has no servers, accounts or analytics, and uses no
+AI services (the SDK's optional AI insights are not used). The Presage SmartSpectra SDK
+contacts Presage's servers to check the API key. Presage describes the vitals as
+computed on the device; its [privacy policy](https://api.physiology.presagetech.com/privacypolicy)
+also allows it to collect vital signs and use them for research, and says how to ask for deletion.
+
+**SDK telemetry: off.** The SDK sends session summaries and device diagnostics by
+default; LESS turns this off with `enableTelemetry: false` in [renderer.js](renderer.js).
+See [SDK telemetry and privacy](https://github.com/Presage-Security/SmartSpectra/blob/main/docs/telemetry-and-privacy.md).
+
+LESS is about everyday habits at the computer. This is not a medical device and does not
+provide diagnoses.
+
 ## What the sample shows
 
-1. **Camera permission flow** — on macOS the OS prompts the user once on
-   first launch; the in-page `getUserMedia` Promise resolves immediately
-   thereafter. On Windows and Linux it's granted without a separate OS prompt.
-   [main.js](main.js) scopes the grant to the camera (video-only) and to the
-   bundled `file://` page.
+1. **Camera permission flow** — the camera is granted only after consent in the app
+   (see above), video-only and only to the bundled `file://` page
+   ([main.js](main.js)). macOS also shows its own prompt the first time.
 2. **Renderer-side frame pump (handled by the SDK)** — the renderer SDK
    (`@smartspectra/node-sdk/renderer`) reads `VideoFrame`s from the camera track
    with `MediaStreamTrackProcessor`, draws each into an `OffscreenCanvas` to

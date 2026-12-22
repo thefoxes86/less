@@ -171,7 +171,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.NEUTRAL, EXPRESSION.HAPPY], minConfidence: 0.4 },
     },
     meditative: {
-        label: 'Meditative / deep breathing',
+        label: 'Breathing slowly',
         color: '#4aa3df',
         pulseRate:     { min: 50, max: 65 },
         breathingRate: { min: 4, max: 8 },
@@ -249,7 +249,7 @@ const EMOTIONAL_STATES = {
 
     // --- Negative / low arousal -----------------------------------------------
     sad: {
-        label: 'Sad',
+        label: 'Down',
         color: '#4f6d9a',
         requires:      ['expression'],
         pulseRate:     { min: 60, max: 80 },
@@ -260,7 +260,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.SAD], minConfidence: 0.5 },
     },
     disgusted: {
-        label: 'Disgusted',
+        label: 'Put off',
         color: '#7a9a3a',
         requires:      ['expression'],
         pulseRate:     { min: 60, max: 85 },  // disgust tends to slow the heart
@@ -268,7 +268,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.DISGUST], minConfidence: 0.5 },
     },
     contemptuous: {
-        label: 'Contemptuous',
+        label: 'Unimpressed',
         color: '#8a6a4f',
         requires:      ['expression'],
         pulseRate:     { min: 65, max: 85 },
@@ -278,7 +278,7 @@ const EMOTIONAL_STATES = {
 
     // --- Negative / high arousal ----------------------------------------------
     stressed: {
-        label: 'Stressed',
+        label: 'Under pressure',
         color: '#e07a5f',
         pulseRate:     { min: 85, max: 110 },
         breathingRate: { min: 16, max: 24 },
@@ -298,7 +298,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.ANGRY, EXPRESSION.SAD, EXPRESSION.CONTEMPT], minConfidence: 0.3 },
     },
     angry: {
-        label: 'Angry',
+        label: 'Annoyed',
         color: '#c1121f',
         requires:      ['expression'],
         pulseRate:     { min: 90, max: 130 },
@@ -308,7 +308,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.ANGRY], minConfidence: 0.5 },
     },
     anxious: {
-        label: 'Anxious',
+        label: 'Restless',
         color: '#e09f3e',
         pulseRate:     { min: 85, max: 115 },
         breathingRate: { min: 18, max: 26 },
@@ -319,7 +319,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.FEAR, EXPRESSION.NEUTRAL], minConfidence: 0.4 },
     },
     afraid: {
-        label: 'Scared',
+        label: 'Uneasy',
         color: '#7b2cbf',
         requires:      ['expression'],
         pulseRate:     { min: 95, max: 140 },
@@ -330,7 +330,7 @@ const EMOTIONAL_STATES = {
         expression:    { any: [EXPRESSION.FEAR], minConfidence: 0.5 },
     },
     panic: {
-        label: 'Panic',
+        label: 'Overwhelmed',
         color: '#6a040f',
         pulseRate:     { min: 120, max: 180 },
         breathingRate: { min: 25, max: 40 },
