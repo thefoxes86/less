@@ -186,9 +186,14 @@
             </div>
         </div>
 
-        <div id="error-banner" class="error-banner" hidden>
-            <span class="error-banner-code" id="error-code">—</span>
-            <span class="error-banner-message" id="error-message"></span>
+        <div id="error-banner" class="error-banner" role="alert" hidden>
+            <div class="error-banner-text">
+                <div class="error-banner-title" id="error-title"></div>
+                <div class="error-banner-message" id="error-message"></div>
+                <div class="error-banner-detail" id="error-detail" hidden></div>
+            </div>
+            <button id="error-retry" type="button" class="btn-small">Try again</button>
+            <button id="error-close" type="button" class="btn-small">Close</button>
         </div>
 
         <main>

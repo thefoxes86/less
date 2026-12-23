@@ -101,9 +101,9 @@ Platforms supported by the Node SDK: Linux x64/ARM64, Windows x64, macOS Apple S
 - Handle the states: initializing, face not detected, low light, unreliable signal, API key error.
   Show the user clear messages ("Move closer to the camera", "More light needed").
 - Show the signal value in real time (also needed for the demo video).
-- Status: the SDK validation codes are shown to the user (badge and hints). Still missing:
-  a visible message when the API key is missing (now only a console warning), and clear messages
-  for no webcam / camera permission denied (`getUserMedia` errors) and for no network.
+- Status: the SDK validation codes are shown to the user (badge and hints). Errors
+  (missing or rejected API key, no webcam, camera permission denied, camera busy or disconnected,
+  no network) show a banner with what to do and, when it can help, "Try again" (`errors.js`).
 
 ### 3.3 Reacting to the signals (live coach)
 Logic in `coach.js`, parameters in `coach.config.js`, UI in `coach-ui.js`. All values are averaged
@@ -275,7 +275,7 @@ In priority order:
 4. **README** (§5, §6): Consent and Data Handling is written (reuse it in the DEV post); the rest is
    still the SmartSpectra quickstart README. It must say the key goes in `.env`, not in `renderer.js`.
 5. **Files**: `.env.example`, `LICENSE`, `docs/screenshots/`.
-6. **Errors** (§3.2): missing API key, no webcam / permission denied, no network.
+6. ~~**Errors** (§3.2)~~: done (`errors.js`).
 7. ~~**Wording** (§3.7)~~: done.
 8. **Challenge category** (§1): choose one.
 9. **`package.json`**: pin `@smartspectra/node-sdk` instead of `latest`; align the minimum
