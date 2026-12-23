@@ -38,7 +38,7 @@
   breathing, 20-20-20 eye reminder from the blink rate, real-break reminder from face presence, and
   the heart in the top bar colored by the live tension level and beating at your heart rate.
 - **Music / Spotify integration:** no (removed)
-- **Main features (as built):** measurement plans with a stress report (§3.5), automatic pause
+- **Main features (as built):** measurement plans with a pace report (§3.5), automatic pause
   when you leave the desk (§3.5), the most compatible emotional state minute by minute (§3.6),
   a daily digital-stress score with tips (§3.7), and the live coach (§3.3).
 
@@ -137,10 +137,12 @@ and a cooldown.
   "Delete history" is in "What to measure". SDK telemetry is **off** (`enableTelemetry: false`).
 
 ### 3.5 Measurement plans and recording
-- Plans offered as cards on Home (`plans.config.js`): **Fast Check-up** (1 h), **Focus Block**
-  (4 h), **Full Day** (1 day), **Full Week** (1 week), **Continuous monitoring** (no end).
-  Each one ends with a report (Results): stress score, minutes under stress, trend, tensest and
+- Plans offered as cards on Home (`plans.config.js`): **Quick Look** (1 hour), **Focus Block**
+  (4 hours), **Full Day** (1 day), **Full Week** (1 week), **Always on** (ongoing, no end).
+  Each one ends with a report (Results): pace score, busy minutes, trend, busiest and
   calmest moment. Multi-day plans give a score per day.
+- Wording (2026-12-22): the plans were renamed from "Fast Check-up" and "Continuous monitoring"
+  with the wording review (§0, §3.7). Use the new names in the README, the video and the post.
 - While recording, the window can be reduced to the heart icon in the top bar; the measurement
   continues in the background.
 - **Automatic pause:** no face for 10 s (including the "face too low" code the SDK reports when you
