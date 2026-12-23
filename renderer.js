@@ -11,8 +11,7 @@
 // of the always-on Breathing bundle, live readouts, emotional state and the
 // digital-wellbeing report.
 //
-// Replace API_KEY below with the value from your Presage developer
-// portal, or read it from a secure store of your choice.
+// The API key comes from SPECTRA_API_KEY in .env (see API_KEY below).
 
 'use strict';
 
@@ -40,20 +39,17 @@ const { lineChart, columnChart, hideTip } = require('./charts.js');
 // Live coach: reminders and the live heart in the top bar (coach-ui.js).
 const { createCoachUI } = require('./coach-ui.js');
 const coachUI = createCoachUI({ ValidationCode });
+// Errors in words the user can act on.
+const { describeError } = require('./errors.js');
 
-// === Replace with your real API key from https://physiology.presagetech.com/ ===
+// Your API key from https://physiology.presagetech.com/ goes in .env.
 // For a production app, fetch the key from OS secure storage (Keychain on
 // macOS, DPAPI on Windows, libsecret on Linux) or from a signed config
 // blob your backend serves — don't bake it into the renderer bundle.
 // main.js reads SPECTRA_API_KEY from .env and passes it in the query string,
 // because this sandboxed renderer can't see process.env.
-const API_KEY = new URLSearchParams(window.location.search).get('apiKey') || '';
-if (!API_KEY) {
-    console.warn(
-        '[sample] SPECTRA_API_KEY is not set — add it to .env ' +
-        '(SPECTRA_API_KEY=...) and restart. The SDK will fail to ' +
-        'authenticate until you do.');
-}
+// Without it, init() and every start show the "API key missing" banner.
+const API_KEY = (new URLSearchParams(window.location.search).get('apiKey') || '').trim();
 
 // DOM handles ---------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
@@ -62,8 +58,11 @@ const els = {
     statusBadge:       $('status-badge'),
     validation:        $('validation'),
     errorBanner:       $('error-banner'),
-    errorCode:         $('error-code'),
+    errorTitle:        $('error-title'),
     errorMessage:      $('error-message'),
+    errorDetail:       $('error-detail'),
+    errorRetry:        $('error-retry'),
+    errorClose:        $('error-close'),
     readoutPulse:      $('readout-pulse'),
     readoutBreathing:  $('readout-breathing'),
     emotionCard:       $('emotion-card'),
@@ -100,6 +99,45 @@ const STATUS_NAMES = Object.fromEntries(
 const VALIDATION_NAMES = Object.fromEntries(
     Object.entries(ValidationCode).map(([k, v]) => [v, k.replace(/^k/, '')]),
 );
+
+// Error banner, on every page ------------------------------------------------
+let shownError = null;   // kind of the error in the banner, or null
+
+function showError(err) {
+    const e = describeError(err, { online: navigator.onLine });
+    console.error(`[error] ${e.kind}${e.detail ? ` — ${e.detail}` : ''}`);
+    // One failure can arrive twice (SDK event and rejected start): the vague
+    // one must not replace the one that says what to do.
+    if (shownError && e.kind === 'unknown') return;
+    shownError = e.kind;
+    els.errorTitle.textContent = e.title;
+    els.errorMessage.textContent = e.message;
+    els.errorDetail.textContent = e.detail ? `Details: ${e.detail}` : '';
+    els.errorDetail.hidden = !e.detail;
+    els.errorRetry.hidden = !e.retry;
+    els.errorBanner.hidden = false;
+}
+
+function hideError() {
+    shownError = null;
+    els.errorBanner.hidden = true;
+}
+
+els.errorClose.addEventListener('click', hideError);
+els.errorRetry.addEventListener('click', async () => {
+    hideError();
+    // Same as ▶: a measurement always belongs to a plan.
+    if (!plan) { setView('home'); return; }
+    els.errorRetry.disabled = true;
+    try {
+        // Close what is left of the failed measurement: the SDK starts afresh.
+        await stopMeasurement();
+        setView('measure');
+        await startMeasurement();
+    } finally {
+        els.errorRetry.disabled = false;
+    }
+});
 
 // Reset the live readouts (called on Start / Reset).
 function clearReadouts() {
@@ -733,16 +771,17 @@ function buildSdk() {
         } else if (status === ProcessingStatus.kError) {
             els.btnStart.disabled = true;
             els.btnStop.disabled = true;
-            els.btnReset.disabled = false;
-            // Monitoring stopped: grey badge, and bring the window back so
-            // the error is visible.
-            coachUI.stop();
-            stopQualityTracking();
-            stopPresence();
-            window.appShell.setMonitoring(false);
-            // Nothing is being measured any more: don't leave the camera on.
+            els.btnReset.disabled = true;
+            // Nothing is being measured any more: save what there is, turn
+            // the camera off and bring the window back so the error is
+            // visible. ▶ and "Try again" then start with a new SDK.
+            failedRun = measureRun;
             closeCamera();
             window.appShell.showWindow();
+            stopMeasurement().then(() => {
+                // The 'error' event normally says why; never fail silently.
+                if (failedRun === measureRun - 1 && !shownError) showError({ kind: 'unknown' });
+            });
         } else if (status === ProcessingStatus.kIdle || status === ProcessingStatus.kUninitialized) {
             // Start re-enables on idle so the user can re-arm without
             // needing a preview stream — the SDK acquires its own camera
@@ -785,9 +824,7 @@ function buildSdk() {
 
     sdk.on('error', (code, message, retryable) => {
         console.error(`[sample] error code=${code} retryable=${retryable}: ${message}`);
-        els.errorBanner.hidden = false;
-        els.errorCode.textContent = code;
-        els.errorMessage.textContent = retryable ? `${message} (retryable)` : message;
+        showError({ code, message });
         window.appShell.showWindow();
     });
 
@@ -1043,6 +1080,14 @@ async function openCamera(isCurrent) {
         }
     }
 
+    // Unplugged or taken away by the system (not fired by our own stop()).
+    track.addEventListener('ended', async () => {
+        if (activeStream !== stream) return;
+        await stopMeasurement();
+        showError({ kind: 'cameraLost' });
+        window.appShell.showWindow();
+    });
+
     // Show the preview while auto-exposure converges.
     activeStream = stream;
     updateCameraIndicator();
@@ -1099,7 +1144,9 @@ async function toggleCameraTest() {
         cam.btn.textContent = 'Turn off';
         cam.btn.setAttribute('aria-pressed', 'true');
     } catch (err) {
-        cam.empty.textContent = `Camera unavailable: ${err.message}`;
+        console.error('[camera] test failed:', err);
+        const e = describeError(err);
+        cam.empty.textContent = `${e.title}. ${e.message}`;
     } finally {
         cam.btn.disabled = false;
     }
@@ -1108,8 +1155,11 @@ cam.btn.addEventListener('click', toggleCameraTest);
 
 // UI handlers ----------------------------------------------------------------
 let measureRun = 0;   // changes on every start and stop: a start overtaken by a stop gives up
+let failedRun = null; // the run the SDK ended with an error
 
 async function startMeasurement() {
+    // Before the camera is turned on for nothing.
+    if (!API_KEY) { showError({ kind: 'missingKey' }); return; }
     if (!(await requireConsent())) {
         els.validation.textContent = 'The camera stays off: you have not given your consent. Press ▶ to review it.';
         els.validation.className = 'hint';
@@ -1118,7 +1168,7 @@ async function startMeasurement() {
     const run = ++measureRun;
     const isCurrent = () => run === measureRun;
     els.btnStart.disabled = true;
-    els.errorBanner.hidden = true;
+    hideError();
     setTogglesEnabled(false);
     metricsCount = 0;
     clearReadouts();
@@ -1139,12 +1189,22 @@ async function startMeasurement() {
         startQualityTracking();
         coachUI.start();
     } catch (err) {
-        if (!isCurrent()) return;   // stopMeasurement has cleaned up
+        if (!isCurrent()) {   // stopMeasurement has cleaned up
+            if (failedRun === run) showError(err);
+            return;
+        }
         closeCamera();
-        els.errorBanner.hidden = false;
-        els.errorCode.textContent = err.code ?? 'JS';
-        els.errorMessage.textContent = err.message;
+        showError(err);
+        // The next start needs a new SDK: a failed one can't be started again.
+        if (sdk) {
+            try { sdk.destroy(); } catch { /* already destroyed */ }
+            sdk = null;
+        }
+        els.statusBadge.textContent = 'Error';
+        els.statusBadge.className = 'status status-error';
         els.btnStart.disabled = false;
+        els.btnStop.disabled = true;
+        els.btnReset.disabled = true;
         setTogglesEnabled(true);
     }
     updateActivePath();
@@ -1176,7 +1236,7 @@ async function resetSession() {
     await stopRecording();
     try {
         if (sdk) await sdk.reset();
-        els.errorBanner.hidden = true;
+        hideError();
         // We own the stream: release the camera; the next Start reopens it.
         closeCamera();
         els.btnStart.disabled = false;
@@ -1408,6 +1468,8 @@ function startPlanTimer() {
 }
 
 async function choosePlan(kind) {
+    // Don't open a session that can't measure anything.
+    if (!API_KEY) { showError({ kind: 'missingKey' }); return; }
     if (!(await requireConsent())) return;
     if (plan && !confirm('A session is already running. End it and start a new one?')) return;
     try {
@@ -1720,6 +1782,7 @@ menu.addEventListener('click', (e) => {
 });
 
 async function init() {
+    if (!API_KEY) showError({ kind: 'missingKey' });
     try {
         consent = await window.consent.get();
     } catch (err) {

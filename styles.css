@@ -512,6 +512,7 @@ main {
 .error-banner {
     flex-shrink: 0;
     display: flex;
+    align-items: center;
     gap: var(--ui-space-3);
     margin: 0 var(--ui-space-6) var(--ui-space-3) 0;
     padding: var(--ui-space-3) var(--ui-space-4);
@@ -519,8 +520,11 @@ main {
     background: var(--ui-error-bg);
     color: var(--ui-error-text);
 }
-.error-banner-code { font-weight: var(--ui-weight-semibold); font-variant-numeric: tabular-nums; }
+.error-banner-text { flex: 1; min-width: 0; }
+.error-banner-title { font-weight: var(--ui-weight-semibold); }
 .error-banner-message { color: var(--ui-text); }
+.error-banner-detail { font-size: var(--ui-text-xs); color: var(--ui-text-muted); overflow-wrap: anywhere; }
+.error-banner button { flex-shrink: 0; }
 
 /* --- Cards -------------------------------------------------------------------- */
 .card, .hero-card {

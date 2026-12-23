@@ -9,6 +9,14 @@ Riferimento: `docs/presage-app-specs.md` §3.1 e §3.4.
 
 # TODO — recording improvements
 
-- [ ] **Pausa automatica della registrazione**: se l'utente si alza e non è più davanti alla webcam, mettere in pausa la registrazione (e riprenderla quando torna).
-- [ ] **Riorganizzazione delle azioni durante la registrazione**: rivedere quali controlli/azioni sono disponibili mentre si registra e come sono disposti.
-- [ ] **Riorganizzazione della pagina di registrazione**: rivedere layout e struttura della pagina.
+- [x] **Pausa automatica della registrazione**: se l'utente si alza e non è più davanti alla webcam, mettere in pausa la registrazione (e riprenderla quando torna).
+- [x] **Riorganizzazione delle azioni durante la registrazione**: rivedere quali controlli/azioni sono disponibili mentre si registra e come sono disposti.
+- [x] **Riorganizzazione della pagina di registrazione**: rivedere layout e struttura della pagina.
+
+# TODO — errori, file e package.json (branch `theFoxes/error-handling`)
+
+Riferimento: `docs/presage-app-specs.md` §3.2 e §11.
+
+- [x] **Errori chiari** (§3.2): API key mancante o non valida, nessuna webcam / permesso negato / webcam occupata o scollegata, nessuna rete (`errors.js`, banner in `renderer.js`).
+- [ ] **File mancanti**: `.env.example`, `LICENSE`, `docs/screenshots/`.
+- [ ] **`package.json`**: fissare la versione di `@smartspectra/node-sdk` invece di `latest`; allineare la versione minima di Node tra README (22.12+) e spec (20).
