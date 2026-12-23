@@ -18,5 +18,14 @@ Riferimento: `docs/presage-app-specs.md` §3.1 e §3.4.
 Riferimento: `docs/presage-app-specs.md` §3.2 e §11.
 
 - [x] **Errori chiari** (§3.2): API key mancante o non valida, nessuna webcam / permesso negato / webcam occupata o scollegata, nessuna rete (`errors.js`, banner in `renderer.js`).
-- [ ] **File mancanti**: `.env.example`, `LICENSE`, `docs/screenshots/`.
-- [ ] **`package.json`**: fissare la versione di `@smartspectra/node-sdk` invece di `latest`; allineare la versione minima di Node tra README (22.12+) e spec (20).
+- [x] **File mancanti**: `.env.example`, `LICENSE`, `docs/screenshots/`.
+- [x] **`package.json`**: fissare la versione di `@smartspectra/node-sdk` invece di `latest`; allineare la versione minima di Node tra README (22.12+) e spec (20).
+
+# TODO — README e release (branch `theFoxes/readme-release`)
+
+- [x] **README** riscritto per LESS: descrizione, requisiti, installazione, `.env`, nota sul sandbox di Ubuntu 24.04+, istruzioni per i giudici, struttura, credits, licenza.
+- [x] **`LICENSE`** MIT, **`.env.example`**, cartella **`docs/screenshots/`**.
+- [x] **`package.json`**: `@smartspectra/node-sdk` fissato a `3.5.0`, `engines.node >= 22.12.0` (richiesto da Electron 43).
+- [ ] **Screenshot** in `docs/screenshots/` e link nel README.
+- [ ] **Categoria** della challenge nel README.
+- [ ] **Link al video demo** nel README.

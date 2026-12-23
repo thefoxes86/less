@@ -5,6 +5,9 @@
   "private": true,
   "description": "LESS: better habits at the computer, with small daily tips, powered by the SmartSpectra SDK.",
   "main": "main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "build": "npm run build:renderer && npm run build:preload",
     "build:renderer": "esbuild renderer.js --bundle --outfile=dist/renderer.bundle.js --platform=browser --format=iife --log-level=warning",
@@ -17,7 +20,7 @@
     "dist:all": "npm run dist:mac && npm run dist:win && npm run dist:linux"
   },
   "dependencies": {
-    "@smartspectra/node-sdk": "latest"
+    "@smartspectra/node-sdk": "3.5.0"
   },
   "devDependencies": {
     "electron": "43.8.1",

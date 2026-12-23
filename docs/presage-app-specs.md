@@ -52,7 +52,7 @@ something visible or audible in the experience, not just be shown as a number.
 | Component | Choice |
 |---|---|
 | Platform | Desktop – **Electron** (≥ 28) |
-| Runtime | **Node.js 24 LTS** (minimum 20) |
+| Runtime | **Node.js 24 LTS** (minimum 22.12, required by Electron 43) |
 | Presage SDK | `@smartspectra/node-sdk` (npm) |
 | Starting point | the `electron-quickstart` example in the SmartSpectra repo |
 | Development system | Ubuntu (Linux x64, glibc ≥ 2.35) |
@@ -272,13 +272,11 @@ In priority order:
 1. ~~**Consent** (§3.1)~~: done.
 2. ~~**History** (§3.4)~~: done, opt-in with "Delete history".
 3. ~~**Telemetry** (§3.4, §6)~~: done, turned off and documented.
-4. **README** (§5, §6): Consent and Data Handling is written (reuse it in the DEV post); the rest is
-   still the SmartSpectra quickstart README. It must say the key goes in `.env`, not in `renderer.js`.
-5. **Files**: `.env.example`, `LICENSE`, `docs/screenshots/`.
+4. ~~**README** (§5, §6)~~: rewritten for LESS. Still missing: screenshots, category, demo video link.
+5. ~~**Files**~~: `.env.example`, `LICENSE` (MIT), `docs/screenshots/` added (screenshots still to take).
 6. ~~**Errors** (§3.2)~~: done (`errors.js`).
 7. ~~**Wording** (§3.7)~~: done.
 8. **Challenge category** (§1): choose one.
-9. **`package.json`**: pin `@smartspectra/node-sdk` instead of `latest`; align the minimum
-   Node version between the README (22.12+) and this spec (20).
+9. ~~**`package.json`**~~: `@smartspectra/node-sdk` pinned to 3.5.0, `engines.node >= 22.12.0`.
 10. **Submission** (§7): demo video, DEV post, rules (§10).
 11. Optional: move the code into `src/main|preload|renderer` (§5).

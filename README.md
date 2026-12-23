@@ -1,167 +1,125 @@
-# SmartSpectra Electron Quickstart
+# LESS
 
-A cross-platform Electron app that drives the SmartSpectra SDK from a
-renderer-side `MediaStream`. Two high-level toggles (Cardio, Face)
-layered on the always-on Breathing bundle, and four live line charts
-(breathing rate, breathing pleth waveform, pulse rate, arterial
-pressure trace) that grow as the metrics buffer fills during
-measurement and persist after Stop. Demonstrates the event surface
-(`streamAvailable`, `processingStatus`, `validationStatus`, `metrics`,
-`error`) and the start / stop / reset / destroy lifecycle.
+**Hours at the computer slip by unnoticed: LESS helps you build better everyday habits
+with small tips at the right moment.**
 
-The Metrics protobuf is decoded via the SDK's
-`@smartspectra/node-sdk/messages` subpath — the SDK ships the generated
-`Metrics` message class, so the sample doesn't run `pbjs` or carry its
-own protobuf codegen.
+LESS is a desktop app (Electron) built on the
+[Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra). While you work,
+it reads live signals from your webcam (breathing, heartbeat and its rhythm, blinking, face
+presence and expressions) and turns them into a gentle live coach and a daily view of your
+pace at the computer.
 
-## Start here
+Built for the [Presage SmartSpectra SDK Challenge](https://dev.to/challenges/presage-2026-12-09).
+Category: _to be chosen_.
 
-- Docs site: <https://smartspectra.presagetech.com/docs/nodejs>
-- GitHub issues: <https://github.com/Presage-Security/SmartSpectra/issues>
+> LESS is about everyday habits at the computer. **This is not a medical device and does not
+> provide diagnoses.**
 
-| File | Purpose |
-| --- | --- |
-| [main.js](main.js) | Main-process entry. Creates the `BrowserWindow`, wires the IPC channel, and grants the camera only with consent. |
-| [consent.js](consent.js) | Camera consent and history choice, saved locally by the main process. |
-| [plans.config.js](plans.config.js), [stress.config.js](stress.config.js), [emotions.config.js](emotions.config.js) | Plans, pace score and moods: parameters and the names shown in the app. |
-| [index.html](index.html) | UI shell — camera preview, status badge, vitals cards, control buttons. |
-| [styles.css](styles.css) | Minimal dark-mode stylesheet. |
-| [renderer.js](renderer.js) | Renderer entry. Uses `SmartSpectraSDK` from `@smartspectra/node-sdk/renderer`, bundled into `dist/renderer.bundle.js` by esbuild. |
-| [build/entitlements.mac.plist](build/entitlements.mac.plist) | macOS hardened-runtime entitlements (camera + unsigned-library validation). |
+<!-- Screenshots go in docs/screenshots/ -->
+<!-- ![LESS](docs/screenshots/home.png) -->
+<!-- Demo video: link here -->
 
-## Prerequisites
+## What LESS does
+
+- **Live coach**: reacts to your signals while you work:
+  - **Breathing break**: when your heartbeat and breathing stay busier than your own
+    resting values for a few minutes, LESS suggests a guided breathing exercise that starts
+    at your own breathing pace and slowly brings it down, then shows the before → after.
+  - **Rest your eyes (20-20-20)**: when you blink less than usual for a while, LESS reminds
+    you to look away for 20 seconds.
+  - **Real breaks**: after 50 minutes in front of the screen without a break, LESS reminds
+    you to get up. Five minutes away counts as a break.
+  - **Live heart in the top bar**: colored by how busy your signals are right now and beating
+    at your measured heartbeat.
+- **Measurement plans**: Quick Look (1 hour), Focus Block (4 hours), Full Day, Full Week or
+  Always on, each ending with a report.
+- **Automatic pause**: when you leave the desk the recording pauses, and it resumes when you
+  are back.
+- **Daily pace**: a 0–100 score (Easy, Steady, Busy, Very busy) from your signals compared with
+  your own resting values, your mood through the day and your habits (longest stretch without
+  a break, screen time, evening use), with a trend and small daily tips.
+- **Mood**: every minute LESS shows the mood most compatible with your signals (calm, focused,
+  tired…). It is a heuristic, not a reading of what you feel.
+- **Clear errors**: missing or rejected API key, no webcam, camera permission denied, camera busy,
+  no network: each shows what to do.
+
+The window can be reduced to the heart icon in the system tray: the measurement keeps
+running in the background and reminders arrive as system notifications.
+
+## Requirements
 
 | Requirement | Notes |
 | --- | --- |
-| Node.js 22.12+ | Node 24 LTS recommended. |
-| `@smartspectra/node-sdk` | Pulled from npm by `npm install`. It delivers its native runtime through per-platform packages declared as regular dependencies — no install script, no token, no system libraries. |
-| A Presage API key | From <https://physiology.presagetech.com/>. Set the `API_KEY` constant in `renderer.js` (replace the `YOUR_API_KEY_HERE` placeholder). |
+| Operating system | Linux x64/ARM64 (Ubuntu 22.04 or newer), Windows x64, macOS on Apple Silicon. Intel Macs are not supported by the SDK. |
+| Node.js 22.12+ | Node 24 LTS recommended. Needed by Electron 43. |
+| A webcam | Built-in or USB. |
+| A Presage API key | From <https://physiology.presagetech.com/>. |
+| Network | The SDK checks the API key with Presage's servers. |
 
-## Run the sample
-
-```bash
-npm install        # pulls @smartspectra/node-sdk + its per-platform native runtime packages
-npm start          # bundles the renderer with esbuild, then launches Electron
-```
-
-`npm install` resolves `@smartspectra/node-sdk` plus its per-platform
-`@smartspectra/node-sdk-<plat>-<arch>` packages, which it declares as **regular
-dependencies**. Every platform's package is downloaded (so the install is large)
-and the binding loads the one matching your `os`/`cpu` at runtime — no further
-setup.
-
-> **VS Code terminal note:** VS Code integrated terminals export
-> `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as plain Node and the app
-> exit immediately. Launch with it cleared: `env -u ELECTRON_RUN_AS_NODE npm
-> start` (or use a non-VS-Code terminal).
-
-## Package for distribution
-
-You depend on **one** package — `@smartspectra/node-sdk`. Its native runtime is
-delivered through per-platform `@smartspectra/node-sdk-<plat>-<arch>` packages
-declared as regular dependencies, so a single `npm install` brings down **every**
-platform's package. electron-builder then bundles only the target's package into
-each installer.
-
-### Build for your current platform
-
-Run the script matching the OS you're on:
+## Install and run
 
 ```bash
-npm run dist:mac     # macOS   → dist/SmartSpectra Quickstart-*.dmg
-npm run dist:win     # Windows → dist/*.exe (NSIS installer)
-npm run dist:linux   # Linux   → dist/*.AppImage
+git clone https://github.com/thefoxes86/less.git
+cd less
+npm install
+cp .env.example .env     # then put your API key in .env
+npm start
 ```
 
-The AppImage runs on Ubuntu 22.04 (Jammy, glibc 2.35) and anything newer —
-the native runtime is built on Jammy, and glibc/libstdc++ come from the host
-rather than being bundled.
+`.env` holds a single line:
 
-Each script just bundles the renderer and runs electron-builder for that target.
-Run `npm install` once first: because the per-platform packages are regular
-dependencies, that single install leaves **every** platform's native package in
-`node_modules`, so the binary electron-builder needs is always present — no
-per-target reinstall.
+```
+SPECTRA_API_KEY=your-key
+```
 
-### Cross-build for another platform
+`.env` is excluded from git. The key can also be set in the shell environment instead.
 
-A native binary is OS-specific, but the one `npm install` already brought down
-the package for **every** platform (they're regular dependencies), so the
-target's binary is always present. You build any target from any host just by
-running that platform's script — `dist:all` chains all three:
+`npm install` downloads the SDK and its native runtime for every platform, so it is large.
+`npm start` bundles the renderer with esbuild and launches Electron.
+
+### Ubuntu 24.04 and newer: Electron sandbox
+
+Recent Ubuntu releases restrict unprivileged user namespaces, so Electron falls back to its
+SUID sandbox helper and stops at launch with:
+
+```
+The SUID sandbox helper binary was found, but is not configured correctly.
+```
+
+Fix it once (repeat after reinstalling Electron):
 
 ```bash
-npm run dist:all     # mac, then win, then linux
+sudo chown root:root node_modules/electron/dist/chrome-sandbox
+sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+npm start
 ```
 
-**Cross-building installers needs the usual electron-builder host tooling**:
-`wine` for the Windows NSIS installer, `docker` for the Linux AppImage, and a
-**macOS host** for a signed/notarized `.dmg`. electron-builder shells out to
-them. For real releases, building each OS on its own CI runner (see below)
-avoids this entirely.
+Or, for local development only, start without the Chromium sandbox:
 
-### How the native runtime is bundled (so the right binary ships)
-
-Each platform block in [`package.json`](package.json)'s `build` config copies
-only **its own** platform package into the installer:
-
-```jsonc
-"win":   { "extraResources": [{ "from": "node_modules/@smartspectra/node-sdk-win32-${arch}/", "to": "smartspectra" }] }
+```bash
+npm run start:dev
 ```
 
-electron-builder expands `${arch}` to the target arch per build, so the Windows
-installer gets the Windows closure and the macOS app gets the macOS closure —
-never both. The native packages are kept **out of `app.asar`**
-(`"!node_modules/@smartspectra/node-sdk-*/**"` in `files`) because a
-`.dll`/`.dylib`/`.so` can't be loaded from inside an asar archive; they land as
-real files at `resources/smartspectra/`. At runtime [`main.js`](main.js) points
-`SMARTSPECTRA_CAPI_PATH` there before loading the binding.
+### VS Code terminals
 
-### Recommended for real releases: build each OS on CI
+VS Code integrated terminals export `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as
+plain Node and the app exit immediately. Launch with it cleared:
+`env -u ELECTRON_RUN_AS_NODE npm start`, or use another terminal.
 
-The simplest, most reliable cross-platform release is an OS matrix where each
-runner builds its own platform natively — no `wine`/`docker`, no `--os/--cpu`,
-just the single dependency resolving itself:
+## Trying LESS (for the judges)
 
-```yaml
-# .github/workflows/release.yml
-jobs:
-  build:
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm install            # pulls every platform package; this runner bundles its own
-      - run: npx electron-builder --publish never
-      - uses: actions/upload-artifact@v4
-        with: { name: ${{ matrix.os }}, path: dist/ }
-```
-
-### macOS code signing
-
-`build/entitlements.mac.plist` grants:
-
-- `com.apple.security.device.camera` — required for `getUserMedia`.
-- `com.apple.security.cs.disable-library-validation` — required because
-  the SmartSpectra dylibs are not signed by your team identity. The
-  alternative is to re-sign each dylib before packaging (preferable for
-  notarization-strict deployments).
-- `allow-jit` + `allow-unsigned-executable-memory` — standard for the
-  Electron / V8 runtime under the hardened runtime.
-
-Add your signing identity to `electron-builder`'s configuration (e.g. via
-`CSC_LINK` / `CSC_KEY_PASSWORD` environment variables) before running
-`npm run dist:mac` for a real notarized build.
-
-### Windows code signing
-
-Authenticode-sign the DLLs bundled at `resources/smartspectra/`. They load via
-`SMARTSPECTRA_CAPI_PATH` (set by `main.js`) with adjacent-DLL search, so they
-stay together in that directory — no `PATH` plumbing needed.
+1. Start LESS and read the consent screen. Choose **I agree** (the local history can stay off).
+2. On **Home**, pick a plan, for example **Quick Look**. The camera turns on, "Camera on"
+   appears with a Stop button, and the live values (breathing, heartbeat) appear on **Measure**.
+3. Sit in front of the camera with your face centered and enough light; the badge and hints
+   tell you if you need to move.
+4. Watch the heart in the top bar change color and beat with your heartbeat.
+5. On **Measure**, the **Suggestions** card offers **Breathe**, **Rest your eyes** or
+   **Neck & shoulders** when your signals call for them; open one to try the guided exercise.
+6. Get up and leave the desk for about 10 seconds: the recording pauses; come back and it resumes.
+7. Stop the plan to see its report in **Results**.
+8. **Habits** shows the daily pace, trend and tips.
+9. In **What to measure → Your data** you can withdraw consent or delete the history.
 
 ## Consent and Data Handling
 
@@ -211,35 +169,62 @@ See [SDK telemetry and privacy](https://github.com/Presage-Security/SmartSpectra
 LESS is about everyday habits at the computer. This is not a medical device and does not
 provide diagnoses.
 
-## What the sample shows
+## Project structure
 
-1. **Camera permission flow** — the camera is granted only after consent in the app
-   (see above), video-only and only to the bundled `file://` page
-   ([main.js](main.js)). macOS also shows its own prompt the first time.
-2. **Renderer-side frame pump (handled by the SDK)** — the renderer SDK
-   (`@smartspectra/node-sdk/renderer`) reads `VideoFrame`s from the camera track
-   with `MediaStreamTrackProcessor`, draws each into an `OffscreenCanvas` to
-   extract RGBA pixels, and structured-clones the buffer to the main process
-   over its IPC bridge (Electron's `MessagePortMain` drops `ArrayBuffer`
-   transfer lists, so cloning is unavoidable). The sample just calls
-   `sdk.start()` — the pump runs for you.
-3. **Validation hints** — face position, lighting, and camera-tuning
-   states are surfaced live in the preview overlay.
-4. **Metrics flow** — each `metrics` event delivers a windowed protobuf
-   slice. The sample decodes it via
-   `require('@smartspectra/node-sdk/messages').decodeMetrics(buf)`, appends the
-   breathing / cardio fields to renderer-side accumulators, and refreshes the
-   four live charts plus the Heart Rate / Breathing numeric readouts.
+| File | Purpose |
+| --- | --- |
+| [main.js](main.js) | Main process: window, tray, IPC, loads `.env`, grants the camera only with consent. |
+| [preload.js](preload.js) | Preload script, exposes the app APIs to the renderer through `contextBridge`. |
+| [consent.js](consent.js) | Camera consent and history choice, saved locally by the main process. |
+| [db.js](db.js) | Local SQLite storage (in memory unless the history is on). |
+| [renderer.js](renderer.js) | Renderer entry: SDK lifecycle, live values, recording, plans, reports. Bundled by esbuild. |
+| [errors.js](errors.js) | Maps SDK and camera errors to clear messages with what to do. |
+| [coach.js](coach.js), [coach-ui.js](coach-ui.js), [coach.config.js](coach.config.js) | Live coach: reminder logic, exercises and their parameters. |
+| [wellbeing.js](wellbeing.js), [stress.config.js](stress.config.js) | Daily pace score, calibration on your resting values, tips. |
+| [emotion-classifier.js](emotion-classifier.js), [emotions.config.js](emotions.config.js) | Mood most compatible with the signals. |
+| [plans.config.js](plans.config.js) | Measurement plans. |
+| [charts.js](charts.js) | Live and history charts. |
+| [index.html](index.html), [styles.css](styles.css), [ui.config.css](ui.config.css), [theme.js](theme.js) | Interface and themes. |
+| [docs/presage-app-specs.md](docs/presage-app-specs.md) | Development spec and challenge checklist. |
+
+The renderer runs with `contextIsolation: true` and `nodeIntegration: false`.
+
+## Package for distribution
+
+```bash
+npm run dist:linux   # Linux   → dist/*.AppImage (Ubuntu 22.04+)
+npm run dist:win     # Windows → dist/*.exe (NSIS installer)
+npm run dist:mac     # macOS   → dist/*.dmg (Apple Silicon)
+```
+
+A single `npm install` brings the SDK's native runtime for every platform, and
+electron-builder copies only the target's package into each installer
+(`extraResources` in [package.json](package.json)), outside `app.asar` so the native
+libraries can load. At runtime [main.js](main.js) points `SMARTSPECTRA_CAPI_PATH` there.
+Cross-building needs the usual electron-builder tooling (`wine` for Windows, `docker` for the
+AppImage, a macOS host for a signed `.dmg`). On macOS,
+[build/entitlements.mac.plist](build/entitlements.mac.plist) grants camera access and allows the
+SDK's libraries under the hardened runtime.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| App exits immediately with `Cannot read properties of undefined (reading 'whenReady')` or `Cannot find module 'electron'` | `ELECTRON_RUN_AS_NODE=1` is set in the environment — common in **VS Code integrated terminals** (VS Code is itself Electron and exports it to child processes). It forces the `electron` binary to run as plain Node, so the `electron` module has no `app`. | Launch with the variable cleared: `env -u ELECTRON_RUN_AS_NODE npm start` (or run from a non-VS-Code terminal). |
-| `Failed to load device keys` errors in the main-process terminal when starting with the **Cardio** toggle on | Your API key is not enabled for cardio metrics, so `ARTERIAL_PRESSURE_TRACE` (and related cardio outputs) cannot initialize. | With the **Cardio** toggle off (the default) the app requests only breathing metrics and is not affected. To enable cardio metrics, use an API key provisioned for cardio outputs, then enable the Cardio toggle **before** pressing Start (`requestedMetrics` is fixed per session). |
-| `window.__smartspectraBridge is unavailable` | Preload script not wired. | Verify `webPreferences.preload` resolves to `@smartspectra/node-sdk/preload`. |
-| `Refused to create a worker from 'blob:…'` | CSP blocks `blob:` workers. | The bundled `index.html` already allows it; remove any overriding CSP from your `index.html`. |
+| `The SUID sandbox helper binary was found, but is not configured correctly` (Linux) | Ubuntu 24.04+ restricts user namespaces, so Electron needs its sandbox helper owned by root. | See [Ubuntu 24.04 and newer](#ubuntu-2404-and-newer-electron-sandbox). |
 | "API key missing" or "API key not accepted" in the app | API key missing or wrong. | Put `SPECTRA_API_KEY=your-key` in the `.env` file in the app folder, then restart. |
-| Crash on launch (macOS) with `Library validation failed` | Hardened runtime rejected the unsigned SmartSpectra dylibs. | Verify `build/entitlements.mac.plist` includes `com.apple.security.cs.disable-library-validation`, or re-sign the dylibs. |
-| `LoadLibrary failed` (Windows) | Native package missing from the build, or `SMARTSPECTRA_CAPI_PATH` unset in the packaged app. | For a packaged app, confirm `resources/smartspectra/` contains the DLLs (it's filled by `win.extraResources`); for dev, reinstall so the platform package is present. |
-| `kNonMonotonicTimestamp` errors | Replayed or paused `MediaStream`. | The bundled renderer worker already ratchets timestamps; if you see this from a custom stream source, ensure it's monotonic. |
+| App exits immediately with `Cannot read properties of undefined (reading 'whenReady')` or `Cannot find module 'electron'` | `ELECTRON_RUN_AS_NODE=1` is set, common in VS Code terminals. | `env -u ELECTRON_RUN_AS_NODE npm start`, or use another terminal. |
+| `Failed to load device keys` in the terminal with **Heart** on | Your API key is not enabled for the heart metrics. | Turn **Heart** off in "What to measure" before starting, or use a key provisioned for them. |
+| Crash on launch (macOS) with `Library validation failed` | The hardened runtime rejected the SDK's unsigned libraries. | Check that `build/entitlements.mac.plist` includes `com.apple.security.cs.disable-library-validation`, or re-sign the libraries. |
+| `LoadLibrary failed` (Windows) | Native package missing from the build. | For a packaged app, check that `resources/smartspectra/` contains the DLLs; for development, run `npm install` again. |
+
+## Credits
+
+- [Presage SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra)
+  (`@smartspectra/node-sdk`): all the live signals.
+- The app started from the SDK's Electron quickstart sample and was substantially rewritten.
+- [Electron](https://www.electronjs.org/), [esbuild](https://esbuild.github.io/),
+  [electron-builder](https://www.electron.build/).
+
+## License
+
+[MIT](LICENSE). The SmartSpectra SDK is distributed under its own terms.
