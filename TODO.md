@@ -26,6 +26,6 @@ Riferimento: `docs/presage-app-specs.md` §3.2 e §11.
 - [x] **README** riscritto per LESS: descrizione, requisiti, installazione, `.env`, nota sul sandbox di Ubuntu 24.04+, istruzioni per i giudici, struttura, credits, licenza.
 - [x] **`LICENSE`** MIT, **`.env.example`**, cartella **`docs/screenshots/`**.
 - [x] **`package.json`**: `@smartspectra/node-sdk` fissato a `3.5.0`, `engines.node >= 22.12.0` (richiesto da Electron 43).
-- [ ] **Screenshot** in `docs/screenshots/` e link nel README.
+- [x] **Screenshot** in `docs/screenshots/` e link nel README.
 - [x] **Categoria** della challenge nel README: Best Accessibility or Wellbeing Use.
 - [ ] **Link al video demo** nel README.

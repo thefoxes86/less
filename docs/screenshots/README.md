@@ -1,10 +1,12 @@
 # Screenshots
 
-Used in the main README and in the DEV post. Expected files (PNG, about 1600 px wide):
+Used in the main README and in the DEV post. Pages with a light and a dark version have the
+`_light` / `_dark` suffix; the README picks the one matching the reader's GitHub theme.
 
 | File | What it shows |
 | --- | --- |
-| `home.png` | Home with the plan cards and the heart in the top bar |
-| `measure.png` | Measure during a session: live breathing and heartbeat, SDK badge, "Camera on" |
-| `breathing.png` | The guided breathing exercise, or its before → after screen |
-| `consent.png` (optional) | The consent screen |
+| `home_light.png`, `home_dark.png` | Home: plan cards, today's pace, last 7 days, tip of the day |
+| `mesure_light.png`, `mesure_dark.png` | Measure during a Quick Look: live heartbeat, breathing, blinks, mood, "Camera on", a Rest your eyes suggestion |
+| `exercise_light.png`, `exercise_dark.png` | Rest your eyes (20-20-20) exercise with the live blink rate |
+| `camera-consent.png` | Consent screen shown before the camera is used |
+| `consent-data-page.png` | What to measure → Your data: withdraw consent, history, delete history |

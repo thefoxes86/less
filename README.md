@@ -15,9 +15,52 @@ Prize category: **Best Accessibility or Wellbeing Use** (and the overall award, 
 > LESS is about everyday habits at the computer. **This is not a medical device and does not
 > provide diagnoses.**
 
-| Home | Live values | Breathing break |
-| --- | --- | --- |
-| ![Home with the measurement plans](docs/screenshots/home.png) | ![Measure with live breathing and heartbeat](docs/screenshots/measure.png) | ![Guided breathing exercise](docs/screenshots/breathing.png) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home_dark.png">
+  <img src="docs/screenshots/home_light.png" alt="Home: choose a measurement plan, today's pace, last 7 days and the tip of the day">
+</picture>
+
+<table>
+<tr>
+<td width="50%">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mesure_dark.png">
+  <img src="docs/screenshots/mesure_light.png" alt="Measure: live heartbeat, breathing, blinks and mood from the SmartSpectra SDK, with a Rest your eyes suggestion">
+</picture>
+
+**Measure**: live values from the SDK, signal quality, "Camera on" with Stop, and a suggestion
+triggered by a low blink rate.
+
+</td>
+<td width="50%">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/exercise_dark.png">
+  <img src="docs/screenshots/exercise_light.png" alt="Rest your eyes: a 20-second look-away exercise showing the live blink rate">
+</picture>
+
+**Rest your eyes**: the 20-20-20 exercise, opened from the suggestion, with the live blink rate.
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+<img src="docs/screenshots/camera-consent.png" alt="Consent screen: what is captured, what it is for, what is saved and sent, SDK telemetry off">
+
+**Consent**: shown before the camera is ever used.
+
+</td>
+<td width="50%">
+
+<img src="docs/screenshots/consent-data-page.png" alt="Your data: withdraw consent, optional local history, delete history">
+
+**Your data**: withdraw consent, opt-in local history, delete history.
+
+</td>
+</tr>
+</table>
 
 <!-- Demo video: link here -->
 
