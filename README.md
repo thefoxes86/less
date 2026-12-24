@@ -10,13 +10,15 @@ presence and expressions) and turns them into a gentle live coach and a daily vi
 pace at the computer.
 
 Built for the [Presage SmartSpectra SDK Challenge](https://dev.to/challenges/presage-2026-12-09).
-Category: _to be chosen_.
+Prize category: **Best Accessibility or Wellbeing Use** (and the overall award, which covers every entry).
 
 > LESS is about everyday habits at the computer. **This is not a medical device and does not
 > provide diagnoses.**
 
-<!-- Screenshots go in docs/screenshots/ -->
-<!-- ![LESS](docs/screenshots/home.png) -->
+| Home | Live values | Breathing break |
+| --- | --- | --- |
+| ![Home with the measurement plans](docs/screenshots/home.png) | ![Measure with live breathing and heartbeat](docs/screenshots/measure.png) | ![Guided breathing exercise](docs/screenshots/breathing.png) |
+
 <!-- Demo video: link here -->
 
 ## What LESS does

@@ -29,10 +29,10 @@
 - **App name:** LESS
 - **One-sentence idea:** Hours at the computer slip by unnoticed: LESS helps you build better
   everyday habits with small tips at the right moment.
-- **Challenge category** (choose one or more):
-  - [ ] Best Overall Human-Sensing App
-  - [ ] Best Game or Interactive Experience
-  - [ ] Best Accessibility or Wellbeing Use
+- **Challenge category** (chosen 2026-12-24): **Best Accessibility or Wellbeing Use**.
+  - "Best Overall Human-Sensing App" is not chosen: every valid entry is judged for it.
+  - "Best Game or Interactive Experience" is not entered: LESS is not a game.
+  - Several categories can be listed, but an entry wins at most one prize.
 - **Presage signals used** (at least one, live): [x] heart rate  [x] breathing  [x] HRV  [x] expressions (blinking, face presence)
 - **How the app reacts to the signals:** a live coach (see §3.3) – breathing break paced on your own
   breathing, 20-20-20 eye reminder from the blink rate, real-break reminder from face presence, and
@@ -274,11 +274,11 @@ In priority order:
 1. ~~**Consent** (§3.1)~~: done.
 2. ~~**History** (§3.4)~~: done, opt-in with "Delete history".
 3. ~~**Telemetry** (§3.4, §6)~~: done, turned off and documented.
-4. ~~**README** (§5, §6)~~: rewritten for LESS. Still missing: screenshots, category, demo video link.
+4. ~~**README** (§5, §6)~~: rewritten for LESS. Still missing: screenshot files, demo video link.
 5. ~~**Files**~~: `.env.example`, `LICENSE` (MIT), `docs/screenshots/` added (screenshots still to take).
 6. ~~**Errors** (§3.2)~~: done (`errors.js`).
 7. ~~**Wording** (§3.7)~~: done.
-8. **Challenge category** (§1): choose one.
+8. ~~**Challenge category** (§1)~~: Best Accessibility or Wellbeing Use.
 9. ~~**`package.json`**~~: `@smartspectra/node-sdk` pinned to 3.5.0, `engines.node >= 22.12.0`.
 10. **Submission** (§7): demo video, DEV post, rules (§10).
 11. Optional: move the code into `src/main|preload|renderer` (§5).
