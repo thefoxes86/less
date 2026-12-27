@@ -153,6 +153,13 @@ plain Node and the app exit immediately. Launch with it cleared:
 
 ## Trying LESS (for the judges)
 
+Tip: the suggestions appear only when your signals call for them. To try every exercise right
+away, start LESS in demo mode: `npm run start:demo` (Linux, without the Chromium sandbox), or
+`LESS_DEMO=1 npm start`. In demo mode all the suggestion tiles are shown while a measurement
+runs, the pace score needs 1 measured minute instead of 15, and **Stop** ends the plan and opens
+its results right away (instead of waiting for the end of the plan). The live values and the
+reminders are unchanged.
+
 1. Start LESS and read the consent screen. Choose **I agree** (the local history can stay off).
 2. On **Home**, pick a plan, for example **Quick Look**. The camera turns on, "Camera on"
    appears with a Stop button, and the live values (breathing, heartbeat) appear on **Measure**.

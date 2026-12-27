@@ -16,6 +16,13 @@ const { Coach, breathingPlan } = require('./coach.js');
 const CONFIG = require('./coach.config.js');
 const { EmotionClassifier } = require('./emotion-classifier.js');
 
+// Demo mode (LESS_DEMO=1, passed by main.js in the query string): every
+// suggestion tile is shown as soon as a measurement runs, so the exercises can
+// be shown on cue (demo video, judges). Reminders and their thresholds are
+// unchanged.
+const DEMO = new URLSearchParams(window.location.search).get('demo') === '1';
+if (DEMO) console.log('[coach] demo mode: all suggestions are shown while measuring');
+
 const PREFS_KEY = 'less.coach';
 const DEFAULT_PREFS = { breathing: true, eyes: true, breaks: true, pulse: CONFIG.tray.pulse };
 
@@ -261,11 +268,15 @@ function createCoachUI({ ValidationCode }) {
         let any = false;
         for (const tile of ui.suggestions) {
             const kind = tile.dataset.suggest;
-            const reason = status.running && !(snoozed[kind] > now) ? suggestionReason(kind) : null;
+            const sub = tile.querySelector('.suggest-sub');
+            if (sub.dataset.default === undefined) sub.dataset.default = sub.textContent;
+            const reason = !status.running ? null
+                : DEMO ? (suggestionReason(kind) || sub.dataset.default)
+                : !(snoozed[kind] > now) ? suggestionReason(kind) : null;
             tile.hidden = !reason;
             if (reason) {
                 any = true;
-                tile.querySelector('.suggest-sub').textContent = reason;
+                sub.textContent = reason;
             }
         }
         ui.suggestCard.hidden = !any;

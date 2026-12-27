@@ -1317,3 +1317,52 @@ button:disabled { opacity: var(--ui-disabled-opacity); cursor: not-allowed; }
 .camera-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .data-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-4); }
 .data-row .btn-small { flex-shrink: 0; }
+
+/* --- Start-up screen (splash.js) ------------------------------------------- */
+.splash {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: var(--ui-bg);
+    transition: background-color 900ms ease 250ms, opacity 700ms ease;
+}
+.splash-mark {
+    display: grid;
+    transform-origin: 50% 100%;   /* squashes and stretches from the bottom */
+    justify-items: center;
+    gap: var(--ui-space-4, 16px);
+}
+.splash-heart {
+    width: 128px;
+    height: 128px;
+    animation: splash-beat 1.5s ease-in-out infinite;
+    transform-origin: center;
+    will-change: transform;
+}
+.splash-heart.is-still { animation: none; }
+.splash-name {
+    font-size: 2.6rem;
+    font-weight: 800;
+    letter-spacing: 0.35em;
+    margin-right: -0.35em;   /* letter-spacing adds space after the last letter */
+    color: var(--ui-text);
+}
+/* Swallowed downwards (splash.js animates .splash-mark); the background fades
+   so the app shows up before the heart pops back in as the logo. */
+.splash.is-sinking { background-color: transparent; }
+.splash.is-leaving { opacity: 0; }
+/* The real logo stays hidden until the heart pops back in there. */
+body.is-splashing .sidebar .logo { visibility: hidden; }
+
+/* "Lub-dub": two beats, then a rest. */
+@keyframes splash-beat {
+    0%, 40%, 100% { transform: scale(1); }
+    10%           { transform: scale(1.14); }
+    20%           { transform: scale(0.98); }
+    30%           { transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .splash-heart { animation: none; }
+}
