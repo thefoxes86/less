@@ -262,7 +262,11 @@ It must explain:
 ## 10. To be checked
 
 - Consent, privacy and submission rules checked on 2026-12-22; general rules
-  (https://dev.to/page/official-hackathon-rules) not read yet. Contest rules:
+  (https://dev.to/page/official-hackathon-rules) read on 2026-12-24. Key points: individual entry,
+  one per participant, in English; development started in the entry period (first commit
+  2026-12-15, period from 2026-12-09); credit prior work (the SDK quickstart); no license
+  required; categories are optional and several can be listed, but only one prize can be won;
+  "Best Overall" is judged on all entries, not chosen; an agent session upload must be made public. Contest rules:
   https://dev.to/page/presage-2026-12-09-contest-rules
 - Rules and FAQ: https://dev.to/challenges/presage-2026-12-09
 
