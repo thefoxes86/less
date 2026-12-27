@@ -51,6 +51,11 @@ const { describeError } = require('./errors.js');
 // Without it, init() and every start show the "API key missing" banner.
 const API_KEY = (new URLSearchParams(window.location.search).get('apiKey') || '').trim();
 
+// Demo mode (LESS_DEMO=1, passed by main.js): Stop ends the plan and opens its
+// results right away, and the score needs 1 measured minute (as in main.js).
+const DEMO = new URLSearchParams(window.location.search).get('demo') === '1';
+if (DEMO) STRESS_CONFIG.score.minMinutes = 1;
+
 // DOM handles ---------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -1014,7 +1019,8 @@ function updateCameraIndicator() {
 }
 $('camera-stop').addEventListener('click', () => {
     stopCameraTest();
-    if (activeStream) stopMeasurement();
+    if (DEMO && plan && activeStream) finishPlan();
+    else if (activeStream) stopMeasurement();
 });
 
 // We open the camera ourselves instead of letting the SDK do it, for two
@@ -1753,7 +1759,7 @@ els.btnStart.addEventListener('click', () => {
     if (!plan) setView('home');
     else startMeasurement();
 });
-els.btnStop.addEventListener('click',  stopMeasurement);
+els.btnStop.addEventListener('click', () => (DEMO && plan ? finishPlan() : stopMeasurement()));
 els.btnReset.addEventListener('click', resetSession);
 
 const confirmEnd = () => {

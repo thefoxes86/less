@@ -26,6 +26,18 @@ try {
     if (err.code !== 'ENOENT') throw err;
 }
 
+// Demo mode (LESS_DEMO=1, `npm run start:demo`): results without the long
+// wait. A pace score needs 1 measured minute instead of 15, and the session
+// plans chart one bar per minute. Only these config values change.
+const DEMO = process.env.LESS_DEMO === '1';
+if (DEMO) {
+    require('./stress.config.js').score.minMinutes = 1;
+    for (const p of Object.values(require('./plans.config.js').PLANS)) {
+        if (typeof p.bucketMin === 'number') p.bucketMin = 1;
+    }
+    console.log('[demo] demo mode: score after 1 minute, Stop ends the plan and shows its results');
+}
+
 // In a packaged build the native runtime closure is delivered as an extra
 // resource at `resources/smartspectra/` (see package.json#build.extraResources),
 // NOT inside app.asar — a .dylib/.dll/.so cannot be dlopen'd from within an asar
@@ -267,9 +279,13 @@ function createWindow() {
     win.webContents.on('will-navigate', (event) => event.preventDefault());
 
     // The renderer is sandboxed and has no access to process.env, so hand it
-    // the API key through the page's query string (read in renderer.js).
+    // the API key through the page's query string (read in renderer.js), and
+    // the demo switch (LESS_DEMO=1, read in coach-ui.js) the same way.
     win.loadFile(path.join(__dirname, 'index.html'), {
-        query: { apiKey: process.env.SPECTRA_API_KEY || '' },
+        query: {
+            apiKey: process.env.SPECTRA_API_KEY || '',
+            demo: DEMO ? '1' : '0',
+        },
     });
     if (DIAGNOSTICS) {
         // Opt-in via SMARTSPECTRA_DIAGNOSTICS=1 so the renderer-side

@@ -148,6 +148,14 @@
         </symbol>
     </svg>
 
+    <!-- Start-up screen (splash.js): the heart beats, then flies to the logo -->
+    <div id="splash" class="splash" aria-hidden="true">
+        <div class="splash-mark">
+            <svg class="art splash-heart"><use href="#i-heart-cross"/></svg>
+            <div class="splash-name">LESS</div>
+        </div>
+    </div>
+
     <aside class="sidebar">
         <svg class="art logo" aria-hidden="true"><use href="#i-heart-cross"/></svg>
         <nav aria-label="Menu">
@@ -672,6 +680,7 @@
         </div>
     </div>
 
+    <script src="./splash.js"></script>
     <script src="./dist/renderer.bundle.js"></script>
 </body>
 </html>
